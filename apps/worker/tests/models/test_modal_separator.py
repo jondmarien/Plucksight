@@ -68,6 +68,24 @@ def test_remote_stems_are_written(make_audio, tmp_path: Path, recorder) -> None:
     assert max(report.values) < 0.9
 
 
+def test_the_rest_of_a_song_without_a_guitar_comes_along(make_audio, tmp_path: Path) -> None:
+    def hidden(flac: bytes) -> dict[str, bytes]:
+        mix = decode_flac(flac, 10**9)
+        parts = {"guitar": mix * 0.01, "vocals": mix / 4, "rhythm": mix / 4}
+        return {name: encode_flac(samples) for name, samples in parts.items()}
+
+    audio = make_audio()
+    stems = separator(FakeCall(hidden)).separate(audio, tmp_path / "new", lambda _: None)
+    rest = read_stereo(stems.for_notes(audio).path)
+    assert np.allclose(rest, read_stereo(audio.path) / 2, atol=1e-3)
+
+    def deployed_before(flac: bytes) -> dict[str, bytes]:
+        return {name: data for name, data in hidden(flac).items() if name != "rhythm"}
+
+    stems = separator(FakeCall(deployed_before)).separate(audio, tmp_path / "old", lambda _: None)
+    assert stems.for_notes(audio) == audio
+
+
 def test_cancelling_stops_the_remote_call(make_audio, tmp_path: Path, recorder) -> None:
     call = FakeCall(halves, pending=100)
     ticks = iter(range(1000))
@@ -127,6 +145,8 @@ def test_it_gives_up_after_the_deadline(make_audio, tmp_path: Path) -> None:
 def test_bad_replies_are_refused() -> None:
     good = encode_flac(np.zeros((2, 1000), np.float32))
     short = encode_flac(np.zeros((2, 999), np.float32))
+    three = {"guitar": good, "vocals": good, "rhythm": good}
+    assert set(parse_reply(three, 1000)) == set(three)
     assert set(parse_reply({"guitar": good, "vocals": good}, 1000)) == {"guitar", "vocals"}
     for reply in (
         None,
@@ -135,6 +155,8 @@ def test_bad_replies_are_refused() -> None:
         {"guitar": good, "vocals": "text"},
         {"guitar": good, "vocals": b"not audio"},
         {"guitar": good, "vocals": short},
+        {"guitar": good, "rhythm": good},
+        {"guitar": good, "vocals": good, "rhythm": short},
         {"guitar": good, "vocals": b"\0" * 2_000_000},
     ):
         with pytest.raises((ValueError, RuntimeError)):

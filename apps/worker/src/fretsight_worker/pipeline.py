@@ -82,9 +82,8 @@ class AnalysisPipeline:
         with records.timed("chords", stages.chords):
             chords = stages.chords.detect(audio, stems, report)
         report = job.stage("notes")
-        guitar = Audio(stems.guitar, audio.duration_ms) if stems.guitar else audio
         with records.timed("notes", stages.notes):
-            notes = strongest(stages.notes.transcribe(guitar, report))
+            notes = strongest(stages.notes.transcribe(stems.for_notes(audio), report))
 
         # The interpretation points at notes by index, so it always goes with this exact list.
         evidence = gather_evidence(grid, chords, notes, audio.duration_ms)

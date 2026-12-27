@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +46,15 @@ class FakeSeparator(Fake):
         for path in paths:
             path.write_bytes(audio.path.read_bytes())
         return Stems(*paths)
+
+
+class HiddenGuitar(FakeSeparator):
+    """Hardly any guitar in its own track: the rest of the band is a better place to look."""
+
+    def separate(self, audio: Audio, out_dir: Path, report) -> Stems:
+        rest = out_dir / "rest.wav"
+        rest.write_bytes(audio.path.read_bytes())
+        return replace(super().separate(audio, out_dir, report), rest=rest)
 
 
 class NoSeparator(Fake):
@@ -162,6 +172,13 @@ def test_without_separation_the_mix_is_used_and_the_user_is_told(tmp_path: Path)
     assert chosen.notes.heard == ["original.wav"]
     warnings = state.completed.analysis.provenance.warnings
     assert any("not separated" in warning for warning in warnings)
+
+
+def test_a_hidden_guitar_is_heard_elsewhere_but_its_track_stays(tmp_path: Path) -> None:
+    chosen = stages(separator=HiddenGuitar())
+    state = analyze(tmp_path, chosen)
+    assert chosen.notes.heard == ["rest.wav"]
+    assert set(state.tracks) == {"original", "instrumental", "guitarless", "guitar"}
 
 
 def original_pitches(state: JobState) -> list[int]:

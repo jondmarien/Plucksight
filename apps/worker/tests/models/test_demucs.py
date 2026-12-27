@@ -9,10 +9,10 @@ import pytest
 from fretsight_worker.models.demucs import DemucsSeparator, separate_mix
 from fretsight_worker.models.loading import downloading
 from fretsight_worker.models.pcm import read_stereo
-from fretsight_worker.types import JobCancelled, StageError
+from fretsight_worker.types import JobCancelled, StageError, Stems
 
 SEGMENT = 1000
-SHARES = {"drums": 0.1, "vocals": 0.3, "guitar": 0.6}
+SHARES = {"drums": 0.1, "bass": 0.05, "other": 0.0, "vocals": 0.25, "guitar": 0.6}
 
 
 class FakeModel:
@@ -21,8 +21,9 @@ class FakeModel:
     sources = tuple(SHARES)
     segment_frames = SEGMENT
 
-    def __init__(self, broken_on: tuple[str, ...] = ()) -> None:
+    def __init__(self, broken_on: tuple[str, ...] = (), **shares: float) -> None:
         self.device = "cpu"
+        self._shares = SHARES | shares
         self.calls: list[tuple[str, int]] = []
         self._broken_on = broken_on
 
@@ -34,7 +35,7 @@ class FakeModel:
         if self.device in self._broken_on and start > 0:
             raise RuntimeError("out of memory")
         chunk = mix[:, start : start + SEGMENT]
-        return np.stack([chunk * share for share in SHARES.values()])
+        return np.stack([chunk * share for share in self._shares.values()])
 
 
 def noise(frames: int) -> np.ndarray:
@@ -49,7 +50,7 @@ def test_segments_join_without_seams(frames: int) -> None:
     # The mean is added back to every source, as Demucs does, so allow for its share.
     tolerance = abs(mix.mean()) + 1e-5
     assert np.allclose(stems["guitar"], mix * 0.6, atol=tolerance)
-    assert np.allclose(stems["vocals"], mix * 0.3, atol=tolerance)
+    assert np.allclose(stems["vocals"], mix * 0.25, atol=tolerance)
 
 
 def test_progress_moves_with_every_segment(make_audio, tmp_path: Path, recorder) -> None:
@@ -66,7 +67,41 @@ def test_stems_are_written_next_to_each_other(make_audio, tmp_path: Path) -> Non
     stems = separator.separate(audio, tmp_path / "out", lambda _: None)
     mix = read_stereo(audio.path)
     assert np.allclose(read_stereo(stems.guitarless), mix * 0.4, atol=1e-2)
-    assert np.allclose(read_stereo(stems.instrumental), mix * 0.7, atol=1e-2)
+    assert np.allclose(read_stereo(stems.instrumental), mix * 0.75, atol=1e-2)
+
+
+@pytest.mark.parametrize("frames", [750, 1001, 5000])
+def test_hardly_any_guitar_gives_the_bass_and_drums_as_well(frames: int) -> None:
+    mix = noise(frames)
+    stems = separate_mix(FakeModel(guitar=0.09), mix, lambda _: None)
+    assert set(stems) == {"guitar", "vocals", "rhythm"}
+    assert np.allclose(stems["rhythm"], mix * 0.15, atol=abs(mix.mean()) + 1e-5)
+    assert set(separate_mix(FakeModel(guitar=0.11), mix, lambda _: None)) == {"guitar", "vocals"}
+
+
+def test_a_hidden_guitar_is_looked_for_without_singer_bass_and_drums(
+    make_audio, tmp_path: Path
+) -> None:
+    audio = make_audio(noise(3000))
+    mix = read_stereo(audio.path)
+
+    def heard(guitar: float) -> tuple[Stems, np.ndarray]:
+        out = tmp_path / str(guitar)
+        model = FakeModel(guitar=guitar, other=0.6 - guitar)
+        stems = DemucsSeparator(load=lambda: model).separate(audio, out, lambda _: None)
+        chosen = stems.for_notes(audio)
+        assert chosen.duration_ms == audio.duration_ms
+        return stems, read_stereo(chosen.path)
+
+    clear, sound = heard(0.5)
+    assert np.allclose(sound, mix * 0.5, atol=1e-3)
+    assert clear.rest is None
+    faint, sound = heard(0.08)
+    assert np.allclose(sound, mix * 0.6, atol=1e-3)
+    assert faint.guitar is not None, "still good enough to play along to"
+    none, sound = heard(0.03)
+    assert np.allclose(sound, mix * 0.6, atol=1e-3)
+    assert none.guitar is None
 
 
 def test_cancelling_stops_before_the_next_segment(make_audio, tmp_path: Path, recorder) -> None:
