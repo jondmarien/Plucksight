@@ -17,7 +17,7 @@ import argparse
 import json
 import statistics
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -140,9 +140,7 @@ def score_excerpt(excerpt: Excerpt, ears: Ears) -> dict[str, float]:
         kept = sure_notes(ears.notes(excerpt, source))
         found = measure.note_f1(excerpt, measure.heard_notes(kept), measure.ONSET_TOLERANCE)
         score = build_score(grid, chords, kept, SECONDS * 1000)
-        written = measure.note_f1(
-            excerpt, measure.written_notes(score), measure.WRITTEN_TOLERANCE
-        )
+        written = measure.note_f1(excerpt, measure.written_notes(score), measure.WRITTEN_TOLERANCE)
         for stage, scores in (("heard", found), ("written", written)):
             for name in ("f1", "precision", "recall"):
                 result[f"{title}: notes {stage}, {name}"] = scores[name]
@@ -155,7 +153,9 @@ def _chord_rows(
     stage: str, excerpt: Excerpt, found: tuple[list[tuple[float, float]], list[str]]
 ) -> dict[str, float]:
     scores = measure.chord_scores(excerpt, *found)
-    return {f"Chords {stage}, {name}": scores[name] for name in ("root", "majmin") if name in scores}
+    return {
+        f"Chords {stage}, {name}": scores[name] for name in ("root", "majmin") if name in scores
+    }
 
 
 def _ignore(_progress: float) -> None:

@@ -18,6 +18,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import httpx
+import numpy as np
 
 from fretsight_worker.evaluation.excerpts import (
     ANY_STRING,
@@ -87,7 +88,8 @@ def load(folder: Path, name: str) -> Excerpt:
     rows = _rows(folder, name, "beatinfo")
     times = [float(row[0]) for row in rows]
     chords = (
-        (start, end, _harte(row[3])) for (start, end), row in zip(pairwise(times), rows, strict=False)
+        (start, end, _harte(row[3]))
+        for (start, end), row in zip(pairwise(times), rows, strict=False)
     )
     spans, labels = cut_spans(chords, first)
     others = [n for name, notes in parts.items() if name not in GUITARS for n in notes]
@@ -115,13 +117,13 @@ def _stem(folder: Path, name: str) -> Path:
 def _save(target: Path, first: float, parts: Iterable[tuple[zipfile.ZipFile, str]]) -> None:
     import soundfile  # noqa: PLC0415 - comes with the models
 
-    total, rate = 0.0, 0
+    tracks, rate = [], 0
     for archive, member in parts:
         with soundfile.SoundFile(io.BytesIO(archive.read(member))) as song:
             rate = song.samplerate
             song.seek(round(first * rate))
-            total = total + song.read(SECONDS * rate, always_2d=True, fill_value=0.0)
-    soundfile.write(target, total, rate, subtype="PCM_16")
+            tracks.append(song.read(SECONDS * rate, always_2d=True, fill_value=0.0))
+    soundfile.write(target, np.sum(tracks, axis=0), rate, subtype="PCM_16")
 
 
 def _full_band(folder: Path, name: str) -> float | None:

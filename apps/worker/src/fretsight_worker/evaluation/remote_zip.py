@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Buffer
 
 import httpx
 
@@ -37,14 +38,15 @@ class _RemoteFile(io.RawIOBase):
         self._at = max(0, start + offset)
         return self._at
 
-    def readinto(self, buffer: bytearray) -> int:  # ty: ignore[invalid-method-override]
-        end = min(self._at + len(buffer), self._size)
+    def readinto(self, buffer: Buffer) -> int:
+        target = memoryview(buffer)
+        end = min(self._at + len(target), self._size)
         if end <= self._at:
             return 0
         reply = self._client.get(self._url, headers={"Range": f"bytes={self._at}-{end - 1}"})
         reply.raise_for_status()
         if reply.status_code != httpx.codes.PARTIAL_CONTENT:
             raise RuntimeError(f"{self._url} does not give out parts of the file")
-        buffer[: len(reply.content)] = reply.content
+        target[: len(reply.content)] = reply.content
         self._at += len(reply.content)
         return len(reply.content)
