@@ -986,6 +986,10 @@
     }
     /* The line of the song needs the width, and a phone has volume buttons. */
     .volume > input {
+      width: 4rem;
+    }
+    /* The demo starts quietly, so there it must be possible to turn it up. */
+    :root:not(:has(.demo-bar)) .volume > input {
       display: none;
     }
     /* Two rows: play and speed, then what to hear and the practice switches. */

@@ -1,18 +1,26 @@
+import { DEMO } from "../demo.ts";
+
 const STORAGE_KEY = "fretsight-volume";
 /** The last one that could be heard, to go back to after a mute. */
 const AUDIBLE_KEY = "fretsight-volume-audible";
 
+/**
+ * Visitors of the demo did not come to be startled by a web page. Where the recording cannot be made
+ * quieter, the clicks on top of it must not be either.
+ */
+const start = (): number => (DEMO && canSetVolume() ? 0.25 : 1);
+
 const read = (key: string): number => {
   try {
-    const saved = Number(localStorage.getItem(key) ?? 1);
-    return saved >= 0 && saved <= 1 ? saved : 1;
+    const saved = Number(localStorage.getItem(key) ?? start());
+    return saved >= 0 && saved <= 1 ? saved : start();
   } catch {
-    return 1;
+    return start();
   }
 };
 
 export const savedVolume = (): number => read(STORAGE_KEY);
-export const savedAudibleVolume = (): number => read(AUDIBLE_KEY) || 1;
+export const savedAudibleVolume = (): number => read(AUDIBLE_KEY) || start();
 
 export function saveVolume(volume: number): void {
   try {

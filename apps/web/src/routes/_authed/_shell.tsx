@@ -24,7 +24,7 @@ function ShellLayout() {
   });
 
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr_auto]">
+    <div className="grid min-h-[calc(100dvh-var(--demo-bar,0px))] grid-rows-[auto_1fr_auto]">
       <header className="app-header flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 max-sm:gap-x-0 max-sm:px-2.5 sm:px-6">
         <Link
           to="/"
