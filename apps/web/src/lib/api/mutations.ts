@@ -7,6 +7,7 @@ import type {
   UserView,
 } from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReadFile, readFileDetails, smallCover } from "../file-details.ts";
 import { api } from "./client.ts";
 import {
   astraQuery,
@@ -23,14 +24,27 @@ function remember(client: QueryClient, song: SongDetail): void {
   void client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true });
 }
 
+/** A song without its picture is still a song, so this never fails. */
+export async function saveCover(
+  id: string,
+  { picture }: Pick<ReadFile, "picture">,
+  jobId?: string,
+): Promise<SongDetail | null> {
+  const jpeg = picture && (await smallCover(picture));
+  return jpeg ? api.saveCover(id, jpeg, jobId).catch(() => null) : null;
+}
+
 export function useAttachAudio(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       file,
       ...options
-    }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) =>
-      api.attachAudio(id, file, options),
+    }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) => {
+      const read = await readFileDetails(file);
+      const song = await api.attachAudio(id, file, { ...options, details: read.details });
+      return (await saveCover(id, read, song.job?.id)) ?? song;
+    },
     onSuccess: (song) => remember(client, song),
   });
 }

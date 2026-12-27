@@ -3,6 +3,7 @@ import type {
   AstraRun,
   AstraStatus,
   ErrorCode,
+  FileDetails,
   Interpretation,
   JobKind,
   JobStage,
@@ -16,6 +17,7 @@ import type {
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
+  blob,
   index,
   integer,
   primaryKey,
@@ -144,6 +146,9 @@ export const song = sqliteTable(
     madeWith: text("made_with"),
     /** Size of the last file the user sent, to notice when they send it once more. */
     sourceBytes: integer("source_bytes"),
+    fileDetails: text("file_details", { mode: "json" }).$type<FileDetails>(),
+    /** When the picture in `cover` was saved. Null without one. */
+    coverAt: integer("cover_at"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -152,6 +157,14 @@ export const song = sqliteTable(
     index("song_media_expiry_idx").on(table.mediaExpiresAt),
   ],
 );
+
+/** Apart from the song, so that a list of songs does not read every picture. */
+export const cover = sqliteTable("cover", {
+  songId: text("song_id")
+    .primaryKey()
+    .references(() => song.id, { onDelete: "cascade" }),
+  jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+});
 
 export const track = sqliteTable(
   "track",
@@ -189,6 +202,8 @@ export const job = sqliteTable(
     /** What Astra said and what it was asked, so that a retry does not pay for the same answer. */
     interpretation: text("interpretation", { mode: "json" }).$type<Interpretation>(),
     evidenceHash: text("evidence_hash"),
+    /** What the new file of a song that has a tab says. It becomes the song's when the job succeeds. */
+    fileDetails: text("file_details", { mode: "json" }).$type<FileDetails>(),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
@@ -211,6 +226,14 @@ export const stagedTrack = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.jobId, table.kind] })],
 );
+
+/** The picture of that new file, published together with its tracks. */
+export const stagedCover = sqliteTable("staged_cover", {
+  jobId: text("job_id")
+    .primaryKey()
+    .references(() => job.id, { onDelete: "cascade" }),
+  jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+});
 
 /** Not used since public links were removed on 2026-12-26. The next migration can drop it. */
 export const share = sqliteTable("share", {

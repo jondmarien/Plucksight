@@ -19,6 +19,8 @@ const detail = (revision: number, title: string): SongDetail => ({
   job: null,
   madeWith: null,
   sourceBytes: null,
+  fileDetails: null,
+  cover: null,
   createdAt: 1,
   updatedAt: 1,
   revision,

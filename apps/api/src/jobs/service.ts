@@ -15,7 +15,7 @@ import {
 import { and, asc, count, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, song, stagedTrack, track } from "../db/schema.ts";
+import { cover, job, song, stagedCover, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
 import { mediaExpiry } from "../media/expiry.ts";
@@ -78,6 +78,14 @@ interface JobsDeps {
   >;
   now: () => number;
   log: Logger;
+}
+
+/** `coverAt` of the song is up to the caller. */
+export function writeCover(tx: Tx, songId: string, jpeg: Buffer): void {
+  tx.insert(cover)
+    .values({ songId, jpeg })
+    .onConflictDoUpdate({ target: cover.songId, set: { jpeg } })
+    .run();
 }
 
 export class JobService {
@@ -494,7 +502,9 @@ export class JobService {
   }
 
   #finish(tx: Tx, current: JobRow, target: SongRow, analysis: SongAnalysis | null): void {
+    const picture = tx.select().from(stagedCover).where(eq(stagedCover.jobId, current.id)).get();
     tx.delete(job).where(eq(job.id, current.id)).run();
+    if (picture) writeCover(tx, target.id, picture.jpeg);
     const artist = target.artist ?? analysis?.artist ?? null;
     // An error stays: it was cleared when this job was queued, so it is from another job since then.
     this.#touchSong(tx, target.id, {
@@ -508,6 +518,8 @@ export class JobService {
       }),
       ...(analysis &&
         current.kind === "analyze" && { madeWith: analysis.provenance.workerVersion }),
+      ...(current.fileDetails && { fileDetails: current.fileDetails }),
+      ...(picture && { coverAt: this.deps.now() }),
     });
   }
 }

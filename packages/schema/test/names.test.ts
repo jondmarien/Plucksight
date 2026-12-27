@@ -1,0 +1,102 @@
+import { describe, expect, test } from "bun:test";
+import { plainArtist, plainName, readVideoName, withoutExtras } from "../src/index.ts";
+
+describe("the plain name of a song", () => {
+  test("leaves out what says nothing about which song it is", () => {
+    for (const name of [
+      "Porch Light",
+      "porch-light",
+      "01 - Porch Light",
+      "Porch Light (Official Video)",
+      "Porch Light [Official Music Video] HD",
+      "Porch Light (Lyrics)",
+      "Porch Light - Official Lyric Video",
+      "Porch Light | Official Audio",
+      "Porch Light Official Music Video HD",
+      "Porch Light (feat. June)",
+      "Porch Light ft. June",
+      "Porch Light - 2011 Remaster",
+      "Porch Light (Remastered 2011)",
+      "01 Porch Light",
+      "01_Porch_Light_(Official_Video)",
+    ])
+      expect(plainName(name)).toBe("porch light");
+    expect(plainName("Caf\u00e9 Don\u2019t")).toBe("cafe dont");
+  });
+
+  test("keeps what does", () => {
+    expect(plainName("Porch Light (Live)")).toBe("porch light live");
+    expect(plainName("7 Lanterns")).toBe("7 lanterns");
+    expect(plainName("Video Star")).toBe("video star");
+    expect(plainName("Music for a Porch")).toBe("music for a porch");
+    expect(plainName("Music for a Porch (Official Video)")).toBe("music for a porch");
+    expect(plainName("Porch Music")).toBe("porch music");
+    expect(plainName("Official Video")).toBe("official video");
+    expect(plainName("\u6708\u306e\u6b4c")).toBe("\u6708\u306e\u6b4c");
+  });
+
+  test("for showing, the name itself stays as it was written", () => {
+    expect(withoutExtras("Porch Light, Pt. 2 (Official Video)")).toBe("Porch Light, Pt. 2");
+  });
+});
+
+test("the first artist is the one that counts", () => {
+  for (const artist of ["The Porch Swings", "Porch Swings feat. June", "the porch swings & June"])
+    expect(plainArtist(artist)).toBe("porch swings");
+  expect(plainArtist("The The")).toBe("the");
+  expect(plainArtist("&")).toBe("");
+});
+
+describe("song and artist from a video", () => {
+  const read = (title: string, channel: string) => {
+    const { title: song, artist } = readVideoName({ title, channel });
+    return [song, artist];
+  };
+  test("are taken apart when the channel is the artist", () => {
+    for (const channel of ["The Porch Swings", "PorchSwingsVEVO", "Porch Swings Official"])
+      expect(read("The Porch Swings - Lantern Road (Official Video)", channel)).toEqual([
+        "Lantern Road",
+        "The Porch Swings",
+      ]);
+    expect(read("Lantern Road - The Porch Swings", "The Porch Swings")).toEqual([
+      "Lantern Road",
+      "The Porch Swings",
+    ]);
+    expect(read("Lantern Road - Live", "The Porch Swings - Topic")).toEqual([
+      "Lantern Road - Live",
+      "The Porch Swings",
+    ]);
+  });
+  test("a dash in the name of the song stays there", () => {
+    expect(read("Lantern Road - Live - June", "June")).toEqual(["Lantern Road - Live", "June"]);
+    expect(read("June - Lantern Road \u2013 Live", "June")).toEqual([
+      "Lantern Road \u2013 Live",
+      "June",
+    ]);
+    // Either could be the artist.
+    expect(read("June - Lantern Road - June", "June")).toEqual([
+      "June - Lantern Road - June",
+      null,
+    ]);
+    expect(read("June - June", "June")).toEqual(["June", "June"]);
+  });
+  test("the whole name of a channel counts, also when it ends like many others", () => {
+    expect(read("The Porch Band - Lantern Road", "The Porch Band")).toEqual([
+      "Lantern Road",
+      "The Porch Band",
+    ]);
+    expect(read("June - It's Official (Official Video)", "June")).toEqual([
+      "It's Official",
+      "June",
+    ]);
+  });
+  test("are left alone on any other channel", () => {
+    for (const [title, channel] of [
+      ["The Porch Swings - Lantern Road", "Somebody"],
+      ["Lantern Road", "The Porch Swings"],
+      ["Lantern Road", "Various Artists - Topic"],
+      ["A - B", ""],
+    ] as const)
+      expect(read(title, channel)).toEqual([title, null]);
+  });
+});

@@ -9,7 +9,15 @@ import type { MediaStore } from "./store.ts";
 
 /** Streams tracks to their owner. Mounted under `/api/songs`, behind the same sign-in check. */
 export function trackRoutes({ songs, store }: { songs: SongService; store: MediaStore }) {
-  return new Hono<AppEnv>().get("/:id/tracks/:kind", async (c) => {
+  const router = new Hono<AppEnv>();
+  router.get("/:id/cover", (c) => {
+    const jpeg = songs.cover(c.var.user.id, c.req.param("id"));
+    c.header("cache-control", "private, no-store");
+    c.header("content-type", "image/jpeg");
+    c.header("x-content-type-options", "nosniff");
+    return c.body(new Uint8Array(jpeg));
+  });
+  return router.get("/:id/tracks/:kind", async (c) => {
     const kind = TrackKindSchema.safeParse(c.req.param("kind"));
     if (!kind.success) throw notFound();
     const file = store.file(songs.trackFile(c.var.user.id, c.req.param("id"), kind.data));

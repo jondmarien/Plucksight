@@ -57,6 +57,7 @@ Plucksight is a practice tool for guitarists, built for one person plus friends 
 - [Hardware & models](#%EF%B8%8F-hardware--models)
 - [Lyrics](#-lyrics)
 - [Finger placements and other shapes](#-finger-placements-and-other-shapes)
+- [Adding a song](#%EF%B8%8F-adding-a-song)
 - [YouTube links](#-youtube-links)
 - [Practising](#-practising)
 - [Tuner](#-tuner)
@@ -360,9 +361,19 @@ Then press **Lyrics** above the tab to see the words between the lines of music,
 - **Other shapes** lists more ways to hold each chord of the song, from the nut up the neck. The shape of the song always comes first, and the others are labelled as not in the song.
 - A shape you choose is marked **Your shape** and counts for that chord in the whole song, in this browser. The tab and the sound keep the notes of the song.
 
+## 🏷️ Adding a song
+
+- **A file brings its own details.** Title, artist, album, year and cover are read from the file, when they are in it: MP3, M4A, FLAC, Ogg, WAV, and most videos. Your browser reads them, and no other service is asked. You can change title and artist later.
+- **It notices a song that you already have,** before anything is sent. It compares the video, the file, the code that shops give a recording (ISRC), then title and artist, and last the plain name. So a renamed or converted file is found too, while another artist's song of the same name is not.
+- **It only asks.** "Add it anyway" is always there. For a new tab of the same song, open it and choose **Work it out again**.
+
+A file without details is just as welcome. The song is then called like the file.
+
 ## 📺 YouTube links
 
 Paste a link, and the song page shows the video while you play. The app cannot get the sound from there, so it asks you for an audio file of the song and works out the tab from that.
+
+YouTube tells us the name of the video and of the channel, and nothing about album or length. When the channel is the artist, `Artist - Song (Official Video)` becomes a song and its artist. Otherwise the name stays as it is, and you can change it.
 
 **Downloads are off, and we suggest that you leave them off.** YouTube's terms of service do not allow them, and courts have ruled against services that offer them. If you run your own server and take that on yourself, `YTDLP_ENABLED=true` in `.env` lets the server fetch the sound with `yt-dlp`. Never do this on a server that is open to the public. YouTube often refuses anyway ("Sign in to confirm you're not a bot"), and the song then asks for a file as before.
 
@@ -595,10 +606,12 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 Used for real on Windows with an NVIDIA GPU. Not tried yet: the guitar version on real songs, Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 <p align="center">
-  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Built, new in 0.1.3: a guitar version of songs without a guitar, and choosing the key by name. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
+  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Built, new in 0.1.3: a guitar version of songs without a guitar, and choosing the key by name. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
 </p>
 
 **New in [0.1.3](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3):** a guitar version of songs with hardly any guitar, and choosing the key by its name.
+
+**Built, and in the next release:** working out a song again, noticing a song that is there already, and title, artist, album and cover from the file.
 
 Next, in this order. The [roadmap](ROADMAP.md) has the rest, and what is not planned:
 

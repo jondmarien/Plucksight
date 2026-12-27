@@ -43,6 +43,8 @@ export function songSummary(row: Omit<SongRow, "analysis">, jobs: JobRow[]): Son
     job: newest ? jobView(newest) : null,
     madeWith: row.madeWith,
     sourceBytes: row.sourceBytes,
+    fileDetails: row.fileDetails,
+    cover: row.coverAt === null ? null : `/api/songs/${row.id}/cover?v=${row.coverAt}`,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

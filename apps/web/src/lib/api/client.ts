@@ -8,6 +8,7 @@ import {
   type CoachRequest,
   type Edit,
   type EndpointTest,
+  type FileDetails,
   EndpointTestSchema,
   type Promised,
   type RearrangeRequest,
@@ -35,6 +36,8 @@ import {
   UserStorageSchema,
   type UserView,
   UserViewSchema,
+  type YouTubeInfo,
+  YouTubeInfoSchema,
 } from "@fretsight/schema";
 import { z } from "zod";
 import { RequestError, toRequestError } from "./errors.ts";
@@ -57,6 +60,8 @@ export interface Api {
   deleteLoop(songId: string, loopId: string): Promise<void>;
   /** `today` is the calendar day here, such as `2026-12-25`. */
   practiceLog(today: string): Promise<PracticeLog>;
+  /** Title and channel of a video, before a song is made of it. */
+  videoInfo(url: string): Promise<YouTubeInfo>;
   createFromYouTube(url: string, promise: Promised | undefined): Promise<{ id: string }>;
   createFromFile(
     file: Blob,
@@ -64,6 +69,7 @@ export interface Api {
       title: string;
       source: Exclude<SourceKind, "youtube">;
       promise?: Promised;
+      details?: FileDetails | null;
     },
   ): Promise<{ id: string }>;
   attachAudio(
@@ -73,8 +79,11 @@ export interface Api {
       promise?: Promised;
       /** Works out the whole song from this recording, and not only its tracks. */
       redo?: boolean;
+      details?: FileDetails | null;
     },
   ): Promise<SongDetail>;
+  /** `jpeg` from `smallCover`. With `jobId` it belongs to the recording that this job works on. */
+  saveCover(id: string, jpeg: Blob, jobId?: string): Promise<SongDetail>;
   patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
@@ -139,6 +148,9 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
   const promiseParam = (promise: Promised | undefined): Record<string, string> =>
     promise === undefined ? {} : { promise: String(promise) };
 
+  const detailsParam = (details: FileDetails | null | undefined): Record<string, string> =>
+    details ? { details: JSON.stringify(details) } : {};
+
   const songPath = (id: string, rest = ""): string => `/api/songs/${encodeURIComponent(id)}${rest}`;
 
   return {
@@ -164,17 +176,31 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       await call("DELETE", songPath(id, `/practice/loops/${encodeURIComponent(loopId)}`));
     },
     practiceLog: (today) => read(PracticeLogSchema, "GET", `/api/practice?today=${today}`),
+    videoInfo: (url) => read(YouTubeInfoSchema, "POST", "/api/songs/youtube/info", { url }),
     createFromYouTube: (url, promise) =>
       read(CreatedSongSchema, "POST", "/api/songs/youtube", { url, promise }),
-    async createFromFile(file, { title, source, promise, ...options }) {
-      const query = new URLSearchParams({ title, source, ...promiseParam(promise) });
+    async createFromFile(file, { title, source, promise, details, ...options }) {
+      const query = new URLSearchParams({
+        title,
+        source,
+        ...promiseParam(promise),
+        ...detailsParam(details),
+      });
       const body = await sendFile("POST", `/api/songs/upload?${query}`, file, options);
       return parse(CreatedSongSchema, body);
     },
-    async attachAudio(id, file, { promise, redo, ...options }) {
-      const query = { ...promiseParam(promise), ...(redo ? { redo: "true" } : {}) };
+    async attachAudio(id, file, { promise, redo, details, ...options }) {
+      const query = {
+        ...promiseParam(promise),
+        ...(redo ? { redo: "true" } : {}),
+        ...detailsParam(details),
+      };
       const path = songPath(id, `/audio?${new URLSearchParams(query)}`);
       return parse(SongDetailSchema, await sendFile("PUT", path, file, options));
+    },
+    async saveCover(id, jpeg, jobId) {
+      const path = songPath(id, jobId ? `/cover?job=${encodeURIComponent(jobId)}` : "/cover");
+      return parse(SongDetailSchema, await sendFile("PUT", path, jpeg, {}));
     },
     patchSong: (id, revision, edits) =>
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),

@@ -330,9 +330,8 @@ const flies = (): string => Array.from({ length: 34 }, firefly).join("");
 
 // ---------- later, maybe: a constellation
 const STARS: Point[] = [
-  [742, 176],
-  [905, 262],
-  [1060, 168],
+  [806, 176],
+  [1004, 232],
 ];
 const constellation = `<path d="M${STARS.map((c) => c.join(" ")).join("L")}" fill="none" stroke="#ffe2ad" stroke-opacity=".6" stroke-width="2" stroke-dasharray="3 7"/>${STARS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="34" fill="url(#lamp)"/>${spark(x, y, 1.9)}`).join("")}`;
 
@@ -399,9 +398,8 @@ ${text(134, 105, "Plucksight", 44, { serif: true })}
 ${text(62, 214, "The road", 82, { serif: true })}${text(62, 300, "ahead.", 82, { serif: true, fill: "#ff9a36" })}
 ${text(64, 350, "No dates, and the order can change.", 23, { fill: "#d5e3d6" })}
 ${heading(905, 104, "LATER, MAYBE", { anchor: "middle" })}${constellation}
-${text(742, 236, "Song details", 21, { anchor: "middle", weight: 600 })}${text(742, 261, "read from your file", 19, { anchor: "middle", fill: "#c5d9cc" })}
-${text(905, 322, "Desktop app", 21, { anchor: "middle", weight: 600 })}${text(905, 347, "one download", 19, { anchor: "middle", fill: "#c5d9cc" })}
-${text(1060, 228, "Android app", 21, { anchor: "middle", weight: 600 })}${text(1060, 253, "same server", 19, { anchor: "middle", fill: "#c5d9cc" })}
+${text(806, 236, "Desktop app", 21, { anchor: "middle", weight: 600 })}${text(806, 261, "one download", 19, { anchor: "middle", fill: "#c5d9cc" })}
+${text(1004, 292, "Android app", 21, { anchor: "middle", weight: 600 })}${text(1004, 317, "same server", 19, { anchor: "middle", fill: "#c5d9cc" })}
 
 ${small(676, 612, "Testing and polish", "A round through the whole app")}
 ${small(560, 694, "Intel and AMD graphics cards", "Drafted, not tried on a real card yet", true)}

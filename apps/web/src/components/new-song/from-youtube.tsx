@@ -18,6 +18,7 @@ export interface NewSongProps {
 export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
   const client = useQueryClient();
   const duplicates = useDuplicateCheck();
   const create = useMutation({
@@ -38,10 +39,17 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
         }
         if (!promise.isGiven()) return;
         const link = url.trim();
-        void duplicates.before({ link }, () => {
+        // Without an answer the song is tried all the same, and that says what is wrong.
+        const added = api.videoInfo(link).then(
+          (video) => ({ link, video }),
+          () => ({ link, video: null }),
+        );
+        setLooking(true);
+        const asked = duplicates.before(added, () => {
           const given = promise.use();
           if (given) create.mutate({ link, ...given }, { onSuccess: (song) => onCreated(song.id) });
         });
+        void asked.finally(() => setLooking(false));
       }}
     >
       {duplicates.dialog}
@@ -68,10 +76,10 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
       <button
         type="submit"
         className="btn btn-main sm:mt-[1.875rem]"
-        disabled={create.isPending || url.trim() === ""}
+        disabled={looking || create.isPending || url.trim() === ""}
         data-testid="youtube-submit"
       >
-        {create.isPending ? "Looking it up…" : "Use this link"}
+        {looking || create.isPending ? "Looking it up…" : "Use this link"}
       </button>
     </form>
   );

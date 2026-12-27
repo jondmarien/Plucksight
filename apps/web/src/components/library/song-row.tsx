@@ -22,18 +22,23 @@ export function SongRow({ song }: { song: SongSummary }) {
 
   return (
     <li className="song-row" data-testid="song-row" data-status={song.status}>
-      <div className="min-w-0">
-        <h2 className="font-song text-xl leading-snug font-semibold">
-          <Link
-            to="/songs/$songId"
-            params={{ songId: song.id }}
-            className="song-row-link"
-            data-testid="song-link"
-          >
-            {song.title}
-          </Link>
-        </h2>
-        <p className="text-sm text-soft">{details.join(", ")}</p>
+      <div className="flex min-w-0 items-center gap-4">
+        {song.cover ? (
+          <img src={song.cover} alt="" className="song-cover" data-testid="song-cover" />
+        ) : null}
+        <div className="min-w-0">
+          <h2 className="font-song text-xl leading-snug font-semibold">
+            <Link
+              to="/songs/$songId"
+              params={{ songId: song.id }}
+              className="song-row-link"
+              data-testid="song-link"
+            >
+              {song.title}
+            </Link>
+          </h2>
+          <p className="text-sm text-soft">{details.join(", ")}</p>
+        </div>
       </div>
       <div className="song-row-state">
         <SongState song={song} />
