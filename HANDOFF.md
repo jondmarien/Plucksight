@@ -5,20 +5,18 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 **Read first:** [AGENTS.md](AGENTS.md) (the rules) · [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
 ## Where things stand, 2026-12-26
-No feature is half done on `main`. What is open is below.
+No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.md) says the same for people who use the app: when the order changes here, change it there and in the README too.
 
-**Check the link preview after deployment.**
-The demo build now puts the description, Open Graph and X tags in the HTML and serves the README poster at `/plucksight.png`.
-Check a real share of [plucksight.app](https://www.plucksight.app/) once the change is live. Social sites can keep the previous preview for a while.
+**The newest release is [`v0.1.2`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.2),** made by Jon on 2026-12-27 (UTC). It has the own AI for the coach and the guided demo.
+
+**The link preview is live** at [plucksight.app](https://www.plucksight.app/): the tags are in the page and the picture loads. Nobody has looked at a real share on a social site yet, and those can keep the old preview for a while.
 
 ### Open tasks
 **Take one that nobody works on, and read its [notes](docs/superpowers/plans/2026-12-26-next-tasks.md) first.** They have what was found out, what is left and the traps. The drafts are unfinished and reviewed by nobody: go on from them, but trust nothing in them. Write here when you start or stop.
 
 | Task | State | Where |
 | --- | --- | --- |
-| **Local models and other AI services** instead of an OpenAI key | Done, waits for Jon. Best tried once on a real PC with a graphics card | [50](https://github.com/jondmarien/Plucksight/pull/50) |
-| Link preview, home page and tour of the demo | **On `main`** since 2026-12-26 | [48](https://github.com/jondmarien/Plucksight/pull/48) |
-| Accuracy with a full band | **Stopped by Jon** on 2026-12-26. Three changes failed on held-out songs and were taken out. The measure stays | `feat/full-band-accuracy`, [result](docs/superpowers/plans/2026-12-26-next-tasks.md#result-on-the-held-out-half) |
+| Accuracy with a full band | **Stopped by Jon** on 2026-12-26. Three changes failed on held-out songs and were taken out. The measure stays | [52](https://github.com/jondmarien/Plucksight/pull/52), [result](docs/superpowers/plans/2026-12-26-next-tasks.md#result-on-the-held-out-half) |
 | **A guitar version of songs without a guitar.** Take this one next, decided by Jon on 2026-12-26 | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
 | **A test for capos,** then better capos. After the guitar version | Not started, needs songs with a known capo | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos) |
 | **Change the key** of a song, asked for by Jon | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
@@ -26,9 +24,8 @@ Check a real share of [plucksight.app](https://www.plucksight.app/) once the cha
 | Hammer-ons, slides and bends | Not started, needs the triplets | |
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
 | Test the whole app and polish it | Not started, best after the others | |
-| `ROADMAP.md`, and README and this file up to date | Not started, last | |
 
-Local models, triplets and techniques all change the coach, so expect conflicts there.
+Triplets and techniques both change the coach, so expect conflicts there.
 
 **About an own AI** ([50](https://github.com/jondmarien/Plucksight/pull/50)), for whoever changes the coach:
 - The client is in `apps/api/src/astra/endpoint`, the prompt and the rules for small models in `coach/own-ai.ts`. Nothing of it goes through the ledger.
@@ -40,7 +37,7 @@ Local models, triplets and techniques all change the coach, so expect conflicts 
 
 About the hosting of the demo: Vercel builds `main` with the preset **Other** and our `vercel.json`. **Do not take the "Services" setup that Vercel suggests,** and do not move the nameservers away from name.com: that would break the forwarding of `copyright@plucksight.app`.
 
-**The first working release is [`v0.1.1`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.1).** Its images are public, and the install commands of the README were run with them on Linux with an Intel processor: the app started, and gave an invite code. `v0.1.0` has no images: its build failed on ARM, because `sphn` had to be compiled. CI has tested the images on ARM since [46](https://github.com/jondmarien/Plucksight/pull/46).
+**The first release that worked was [`v0.1.1`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.1).** Its images are public, and the install commands of the README were run with them on Linux with an Intel processor: the app started, and gave an invite code. `v0.1.0` has no images: its build failed on ARM, because `sphn` had to be compiled. CI has tested the images on ARM since [46](https://github.com/jondmarien/Plucksight/pull/46).
 
 Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
 
@@ -55,7 +52,9 @@ Then, only when Jon says so: title, artist, album and cover read from the tags o
 | [39](https://github.com/jondmarien/Plucksight/pull/39) | `PUBLIC_SERVER`, off by default. Only with it is the promise asked |
 | [41](https://github.com/jondmarien/Plucksight/pull/41) | Self-hosting only, in all texts |
 | [42](https://github.com/jondmarien/Plucksight/pull/42) | The demo without a server |
-| [43](https://github.com/jondmarien/Plucksight/pull/43) | Ready-made Docker images, the `setup` command and the release workflow |
+| [43](https://github.com/jondmarien/Plucksight/pull/43), [46](https://github.com/jondmarien/Plucksight/pull/46) | Ready-made Docker images, the `setup` command and the release workflow, then the fix for ARM |
+| [48](https://github.com/jondmarien/Plucksight/pull/48) | The home page and guided tour of the demo, the link preview and the new videos |
+| [50](https://github.com/jondmarien/Plucksight/pull/50) | An AI of one's own for the coach, instead of an OpenAI key |
 
 The [streak](docs/superpowers/specs/2026-12-26-streak-design.md) and the practice tools ([29](https://github.com/jondmarien/Plucksight/pull/29)) are on `main` too.
 
@@ -100,10 +99,10 @@ LRCLIB asks for a `User-Agent` with a link to the project. Ours has only a gener
 
 ## To look into: is the tab right?
 Jon likes the result but has not checked it note by note. Do these with Jon and the recording, not by guessing.
-- **Tuning: settled.** Jon played "backwoods" both ways: standard tuning without a capo is right, and a half step down sounds wrong. Chordify hears the same chords (F#, A#m, D#m, B). So `starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py` was right to prefer standard, although a half step down scores higher (73.7 against 67.4). Do not loosen it: that also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet.
+- **Tuning of "backwoods": a half step down,** said by Jon on 2026-12-26, and saved like that in the app. An older note here said the opposite. The app itself picks standard, because a half step down scores 73.7 against 67.4 and only a lead of more than 8 counts (`starting_setup` in `apps/worker/src/fretsight_worker/music/suggest.py`). Do not change that number for one song: a smaller one also brings back unneeded capos, which were tuned from 38% down to 23% on GuitarSet. It goes into the [test for capos](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos). The chords are the ones Chordify hears (F#, A#m, D#m, B).
 - **Impossible jumps: fixed.** Faint octave overtones were read as notes and pulled the whole hand up the neck. See `_HIGH_UP` in `apps/worker/src/fretsight_worker/music/quantize.py`. The highest fret in "backwoods" went from 18 to 9, with 8 of 1161 notes removed.
 - **Tempo.** 71 BPM. Chordify says 143, the same beat counted twice as fast. `ghost` has the same pattern at 77 BPM, so a rule that doubles one would likely double both. Left as it is.
-- **A second song,** `ghost`, came out as drop D with capo 1, has no fret above 5, and Jon played along with it without trouble.
+- **A second song,** `ghost`, came out as drop D with capo 1 and is saved a half step down now. Jon finds it mostly right and a bit off. It was made with the old note model, so add it again before looking for a bug.
 - **Sections.** The song is nearly all "Part A" with one line of "Part B".
 - Then run the same song with Astra on and compare.
 
@@ -124,7 +123,7 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 
 ## Bigger things, for later
 1. Desktop app with `bun build --compile`: [plan, task 8](docs/superpowers/plans/2026-12-24-web-mvp.md). Its own pull request, and only when Jon says so.
-2. Triplets, techniques, a full band and graphics cards from AMD and Intel are in [Open tasks](#open-tasks) now.
+2. Triplets, techniques and graphics cards from AMD and Intel are in [Open tasks](#open-tasks) now.
 
 ## Releases
 Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
@@ -177,9 +176,10 @@ bun run test:e2e
 - **The app is called Plucksight** since 2026-12-26, before that Fretsight. The old name stays wherever people's data hangs on it: `fretsight.db`, the Compose project and with it the Docker volume, the cookie, the settings in the browser, and the text in `key-vault.ts`, without which no saved OpenAI key can be opened. The packages `@fretsight/*` and `fretsight_worker` can be renamed later, when no other pull request is open.
 - **The coach is called Plucky** since 2026-12-26, before that Wren and Astra. GPT-6.3 Astra (song check) and GPT-6.2 Sol (coach) are only the models behind it, chosen in [a test](docs/research/2026-12-25-models.md), and are named where people add a key. In the code and the database it is still `astra`: renaming those would lose settings and gain players nothing.
 - **The coach launches with everybody's own API key,** decided on 2026-12-26. Later may come [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart), which uses a person's own plan instead of a key. Apps that run at the user's own place need no approval for it, but the sign-in may only be stored there, and only the owner may use it.
-- **Everybody sets their own AI service in their own Settings,** decided on 2026-12-26: OpenAI with a key, or the address of a local model or another service that speaks the same language. No setting for the whole server, no switch for sharing. Addresses at home are fine. Only `PUBLIC_SERVER=true` turns it off. The song check is off by default there, because none of three small models gave a usable answer. It is in [50](https://github.com/jondmarien/Plucksight/pull/50).
+- **Everybody sets their own AI service in their own Settings,** decided on 2026-12-26: OpenAI with a key, or the address of a local model or another service that speaks the same language. No setting for the whole server, no switch for sharing. Addresses at home are fine. Only `PUBLIC_SERVER=true` turns it off. The song check is off by default there, because none of three small models gave a usable answer. It came with [50](https://github.com/jondmarien/Plucksight/pull/50).
 - Astra is central. **Only the API holds keys.** Everybody adds their own in Settings, the admin too. The server has none: an `OPENAI_API_KEY` that is left in `.env` does nothing.
 - **OpenAI never gets a recording.** For one day it did ([test](docs/research/2026-12-25-audio.md)): a small gain on chords for about 6 cents a song. Jon decided against it on 2026-12-26, and the code for it is gone.
+- **No more tuning of single notes for whole bands,** decided on 2026-12-26 after three changes failed on held-out songs.
 - README in the style of `ai-ugc-pipeline`, `cert-study`, `orca-discord-presence`. No em-dashes.
 
 ## Money
