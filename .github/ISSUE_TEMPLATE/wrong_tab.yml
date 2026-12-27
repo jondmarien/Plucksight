@@ -1,0 +1,53 @@
+name: A tab is wrong
+description: Wrong notes, chords, rhythm, key, tuning or capo.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A tab is a first draft, and some mistakes are [expected](https://github.com/jondmarien/Plucksight#-how-accurate-is-it), above all single notes in a full band and capos. What helps us most is a song where you know the right answer.
+
+        **Everybody can read this page. Do not attach the recording or the whole tab.** The name of the song is enough.
+  - type: input
+    id: song
+    attributes:
+      label: Which song, and which recording of it?
+      placeholder: Title and artist, the album version
+    validations: { required: true }
+  - type: checkboxes
+    id: wrong
+    attributes:
+      label: What is wrong?
+      options:
+        - label: Capo or tuning
+        - label: Chords
+        - label: Key
+        - label: Single notes
+        - label: Rhythm, or where the bars are
+        - label: Something else
+  - type: textarea
+    id: right
+    attributes:
+      label: What did the app say, and what is right?
+      description: Say how you know, such as "I play it like this" or "it is in the official songbook". If you changed the capo or tuning, tell us what the app had chosen first.
+      placeholder: |
+        The app said: no capo, chords Bb, F, Gm
+        Right is: capo 3, chords G, D, Em
+    validations: { required: true }
+  - type: dropdown
+    id: band
+    attributes:
+      label: What plays in the recording?
+      options:
+        - One guitar
+        - One guitar and a voice
+        - A band, with a guitar that is easy to hear
+        - A band, with a guitar that is hard to hear
+        - Hardly any guitar
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Which version made the tab?
+      description: Open the song, then "About this song".
+      placeholder: 0.1.4

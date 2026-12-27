@@ -519,6 +519,8 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 
 ## ❓ FAQ / troubleshooting
 
+**Nothing here helps?** [Tell us what happened](https://github.com/jondmarien/Plucksight/issues/new/choose). The form asks for what we need to know.
+
 <details>
 <summary><b>Do I need a GPU?</b></summary>
 

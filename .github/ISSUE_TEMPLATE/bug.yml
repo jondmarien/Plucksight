@@ -1,0 +1,62 @@
+name: Something does not work
+description: The app does not start, a song fails, or something on the page is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. **Everybody can read this page.** Please leave out:
+
+        - recordings, tabs and lyrics that are not yours to share. The name of a song is fine
+        - keys, passwords, invite codes and your `.env` file
+        - your email address
+
+        Is a tab wrong, with wrong notes, chords or a wrong capo? Use the other form. Found a security problem? [Report it in private](https://github.com/jondmarien/Plucksight/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you get? A picture helps, and you can drop it here.
+      placeholder: |
+        1. I added an MP3 of 4 minutes
+        2. It stopped at "Separating the guitar"
+        3. The song page says ...
+    validations: { required: true }
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - The ready-made Docker images (path 1)
+        - Without Docker (path 2)
+        - Docker images I built myself (path 3)
+        - The demo on plucksight.app
+        - Something else, or I do not know
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Which version do you have now?
+      description: The release you installed. The app says it too when you press "Work it out again" on a song, before it starts anything. For the demo, leave it empty.
+      placeholder: 0.1.4
+  - type: input
+    id: system
+    attributes:
+      label: Which computer and browser?
+      description: The system it runs on, the graphics card if it uses one, and the browser or phone you saw it in.
+      placeholder: Windows 11, NVIDIA RTX 3060, Chrome
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: What does the log say?
+      description: |
+        With Docker: `docker compose logs --tail 100`. Without it: the last lines in the window where Plucksight runs. Read it before you paste it, and take out what is private.
+      render: text
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is nothing private in here, and no music that is not mine to share.
+          required: true
