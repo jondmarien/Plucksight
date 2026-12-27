@@ -26,6 +26,7 @@ from fretsight_worker.types import (
     Interpreter,
     JobCancelled,
     RawNote,
+    RawSection,
     Report,
     StageError,
     Stages,
@@ -36,6 +37,10 @@ log = logging.getLogger(__name__)
 
 _NO_GUITAR_STEM = (
     "The guitar was not separated from the other instruments, so the tab may contain their notes."
+)
+_NO_SECTION_NAMES = (
+    "Verses and choruses were not found by their sound, so the parts have letters. The log of the "
+    "worker says why."
 )
 _NOT_INTERPRETED = "Plucky did not check this song, so it may contain more wrong notes and chords."
 
@@ -102,6 +107,9 @@ class AnalysisPipeline:
         if interpretation is None:
             records.warn(_NOT_INTERPRETED)
             notes = sure_notes(notes)
+        sections = []
+        if not (interpretation and interpretation.sections):
+            sections = self._name_sections(job, audio, records)
 
         job.stage("arrange")
         with records.timed("arrange"):
@@ -112,6 +120,7 @@ class AnalysisPipeline:
                 audio.duration_ms,
                 interpretation=interpretation,
                 for_guitar=for_guitar,
+                sections=sections,
             )
         if stems.guitar is None and not for_guitar:
             records.warn(_NO_GUITAR_STEM)
@@ -143,6 +152,21 @@ class AnalysisPipeline:
             # Now, so that Plucky judges the tuning by the pitches that will be written.
             return into_reach(best), True
         return (guitar if stems.guitar else hear(audio.path, once_more)), False
+
+    def _name_sections(self, job: Job, audio: Audio, records: StageLog) -> list[RawSection]:
+        """Better with it, fine without it, like the interpretation."""
+        namer = self._stages.sections
+        if namer is None:
+            return []
+        try:
+            with records.timed("sections", namer):
+                return namer.find(audio, job.stage("review"))
+        except JobCancelled:
+            raise
+        except Exception:
+            log.exception("the parts were not named")
+            records.warn(_NO_SECTION_NAMES)
+            return []
 
     def _interpret(
         self, job: Job, evidence: InterpretRequest | None, records: StageLog

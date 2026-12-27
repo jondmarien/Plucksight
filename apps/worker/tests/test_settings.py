@@ -19,6 +19,7 @@ def test_defaults_match_the_design() -> None:
     assert (settings.separator, settings.beat_tracker) == ("demucs", "beat_this")
     assert settings.chord_detector == "lv_chordia"
     assert settings.note_transcriber == "guitar_gaps"
+    assert settings.section_namer == "chords"
     assert settings.fixture_song.is_file()
 
 

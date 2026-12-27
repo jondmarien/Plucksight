@@ -31,6 +31,14 @@ only be used for things that are not commercial.
   https://github.com/CPJKU/beat_this
 - lv-chordia (Music X Lab). MIT. https://pypi.org/project/lv-chordia/
 - Basic Pitch (Spotify). Apache-2.0. https://github.com/spotify/basic-pitch
+- SongFormer (Chunbo Hao and others, ASLP Lab), only when it is switched on. Code and weights: CC BY
+  4.0, https://creativecommons.org/licenses/by/4.0/. The network is written again for this app, with
+  the same results. https://github.com/ASLP-lab/SongFormer
+- Two models are a part of SongFormer. MusicFM (Minz Won and others): MIT, Copyright 2023 ByteDance
+  Inc. https://github.com/minzwon/musicfm. MuQ (Haina Zhu and others, Tencent): code MIT, weights CC
+  BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/. https://github.com/tencent-ailab/MuQ
+- How SongFormer turns its numbers into parts comes from All-In-One (Taejun Kim and Juhan Nam). MIT.
+  https://github.com/mir-aidj/all-in-one
 
 Data
 ----

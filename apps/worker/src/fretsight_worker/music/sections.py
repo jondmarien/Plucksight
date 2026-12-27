@@ -6,7 +6,9 @@ neutral names that the user can change.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import groupby, pairwise
 from string import ascii_uppercase
 
@@ -17,12 +19,24 @@ from fretsight_worker.music.timeline import bar_ticks
 MAX_SECTIONS = 100
 _PHRASE = 4
 """Bars per phrase in nearly all songs with chords."""
-_ALIKE = 0.75
+_ALIKE = 0.625
 """Share of a phrase that must match to count as the same."""
+_STRAY = 0.35
+"""What a bar outside of any phrase costs. A phrase that nothing before it is like costs 1."""
+_KEPT = 12
+"""Ways to cut the song that are followed at the same time."""
+_LONGEST = 16
+"""Bars that two parts may have together to become one."""
+_TOGETHER = 0.6
+"""Share of the time that two parts must come together for that."""
+# These four are from 435 songs of McGill Billboard, and were checked on 434 others. See HANDOFF.md.
 _HALVES = 2
+_STRAY_KIND = -1
 
 type _BarChords = tuple[tuple[int, bool] | None, ...]
 """Root and minor of the chord in each half of a bar."""
+type _Part = tuple[int, int, int]
+"""(kind, first bar, end)."""
 
 
 def find_sections(chords: Sequence[ChordEvent], bars: Sequence[Bar]) -> list[Section]:
@@ -32,13 +46,8 @@ def find_sections(chords: Sequence[ChordEvent], bars: Sequence[Bar]) -> list[Sec
     if not sounding:
         return []
     first, last = sounding[0], sounding[-1] + 1
-    phrases = _phrases(harmony, first, last)
-    parts: list[tuple[int, int, int]] = [
-        (kind, group[0][1], group[-1][2])
-        for kind, items in groupby(phrases, key=lambda phrase: phrase[0])
-        for group in [list(items)]
-    ]
-    sections = _named(parts)
+    parts = _joined(_merged(_phrases(harmony[first:last])))
+    sections = _named([(kind, first + start, first + end) for kind, start, end in parts])
     if first > 0:
         sections.insert(0, ("Intro", 0, first))
     if last < len(bars):
@@ -75,31 +84,102 @@ def _harmony(chords: Sequence[ChordEvent], bars: Sequence[Bar]) -> list[_BarChor
     ]
 
 
-def _phrases(harmony: list[_BarChords], first: int, last: int) -> list[tuple[int, int, int]]:
-    """(kind, start, end) of four-bar phrases, cut where the most of them repeat."""
-    best: list[tuple[int, int, int]] = []
-    fewest = None
-    for offset in range(min(_PHRASE, last - first)):
-        edges = [first] if offset else []
-        edges += [*range(first + offset, last, _PHRASE), last]
-        kinds: list[list[_BarChords]] = []
-        cut = []
-        for start, end in pairwise(edges):
-            phrase = harmony[start:end]
-            kind = next((i for i, known in enumerate(kinds) if _alike(known, phrase)), len(kinds))
-            if kind == len(kinds):
-                kinds.append(phrase)
-            cut.append((kind, start, end))
-        if fewest is None or len(kinds) < fewest:
-            best, fewest = cut, len(kinds)
-    return best
+@dataclass(frozen=True)
+class _Cut:
+    """One way to cut the song up to some bar."""
+
+    cost: float
+    kinds: tuple[int, ...]
+    """Where the first phrase of each kind starts."""
+    parts: tuple[_Part, ...]
 
 
-def _alike(a: list[_BarChords], b: list[_BarChords]) -> bool:
-    if len(a) != len(b):
-        return False
-    pairs = [(x, y) for p, q in zip(a, b, strict=True) for x, y in zip(p, q, strict=True)]
-    return sum(x == y for x, y in pairs) >= _ALIKE * len(pairs)
+def _phrases(harmony: list[_BarChords]) -> list[_Part]:
+    """Four-bar phrases, cut so that the most of them repeat.
+
+    A song does not keep to a grid of four bars: one bar more before the second verse, and nothing
+    after it would match. So a phrase may start at any bar, and the bars in between cost a little.
+    """
+    size = len(harmony)
+    # By end, then by what decides how it goes on. Only the cheapest of those is kept.
+    ways: list[dict[object, _Cut]] = [{} for _ in range(size + 1)]
+    ways[0][()] = _Cut(0, (), ())
+
+    def keep(end: int, cut: _Cut) -> None:
+        key = (cut.kinds, cut.parts[-1][0] if cut.parts else None)
+        if key not in ways[end] or cut.cost < ways[end][key].cost:
+            ways[end][key] = cut
+
+    for start in range(size):
+        for cut in sorted(ways[start].values(), key=_cheapest)[:_KEPT]:
+            end = start + _PHRASE
+            if end <= size:
+                phrase = harmony[start:end]
+                likeness, kind = max(
+                    (
+                        (_likeness(harmony[at : at + _PHRASE], phrase), -i)
+                        for i, at in enumerate(cut.kinds)
+                    ),
+                    default=(0.0, 0),
+                )
+                if likeness >= _ALIKE:
+                    cost, kinds, kind = cut.cost + 1 - likeness, cut.kinds, -kind
+                else:
+                    cost, kinds, kind = cut.cost + 1, (*cut.kinds, start), len(cut.kinds)
+                keep(end, _Cut(cost, kinds, (*cut.parts, (kind, start, end))))
+            keep(start + 1, _with_stray_bar(cut, start))
+    parts = list(min(ways[size].values(), key=_cheapest).parts)
+    # Stray bars at the start belong to what comes after them.
+    if len(parts) > 1 and parts[0][0] == _STRAY_KIND:
+        parts[:2] = [(parts[1][0], 0, parts[1][2])]
+    return parts
+
+
+def _cheapest(cut: _Cut) -> tuple[float, int]:
+    return (cut.cost, len(cut.kinds))
+
+
+def _with_stray_bar(cut: _Cut, bar: int) -> _Cut:
+    """The bar goes to the part before it."""
+    kind, start, _ = cut.parts[-1] if cut.parts else (_STRAY_KIND, bar, bar)
+    return _Cut(cut.cost + _STRAY, cut.kinds, (*cut.parts[:-1], (kind, start, bar + 1)))
+
+
+def _likeness(a: list[_BarChords], b: list[_BarChords]) -> float:
+    same = [x == y for p, q in zip(a, b, strict=True) for x, y in zip(p, q, strict=True)]
+    return sum(same) / len(same)
+
+
+def _merged(parts: Sequence[_Part]) -> list[_Part]:
+    """The same kind twice in a row is one part."""
+    groups = [list(group) for _, group in groupby(parts, key=lambda part: part[0])]
+    return [(group[0][0], group[0][1], group[-1][2]) for group in groups]
+
+
+def _joined(parts: list[_Part]) -> list[_Part]:
+    """Short parts that mostly come together are one part, like the two halves of a verse."""
+    while True:
+        often = Counter(kind for kind, _, _ in parts)
+        longest = {kind: 0 for kind in often}
+        for kind, start, end in parts:
+            longest[kind] = max(longest[kind], end - start)
+        pairs = Counter((a[0], b[0]) for a, b in pairwise(parts))
+        wanted = [
+            (-count, longest[a] + longest[b], a, b)
+            for (a, b), count in pairs.items()
+            if longest[a] + longest[b] <= _LONGEST and count >= _TOGETHER * max(often[a], often[b])
+        ]
+        if not wanted:
+            return parts
+        _, _, a, b = min(wanted)
+        joined: list[_Part] = []
+        together = max(often) + 1
+        for kind, start, end in parts:
+            if kind == b and joined and joined[-1][0] == a:
+                joined[-1] = (together, joined[-1][1], end)
+            else:
+                joined.append((kind, start, end))
+        parts = _merged(joined)
 
 
 def _named(parts: list[tuple[int, int, int]]) -> list[tuple[str, int, int]]:

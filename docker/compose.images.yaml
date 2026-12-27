@@ -41,6 +41,7 @@ services:
       YTDLP_ENABLED: ${YTDLP_ENABLED:-false}
       PIPELINE: ${PIPELINE:-real}
       NOTE_TRANSCRIBER: ${NOTE_TRANSCRIBER:-guitar_gaps}
+      SECTION_NAMER: ${SECTION_NAMER:-chords}
     volumes: ["models:/models"]
     # Untrusted media is decoded here, so the root is read-only and scratch space is capped.
     read_only: true

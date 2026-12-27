@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from fretsight_worker.contracts import Bar, Interpretation, Section
 from fretsight_worker.music.sections import section_list
 from fretsight_worker.music.theory import parse_chord
-from fretsight_worker.types import RawChord, RawNote
+from fretsight_worker.types import RawChord, RawNote, RawSection
 
 _UNCONFIRMED = 0.5
 """Confidence of a chord that our own model heard differently."""
@@ -76,11 +76,22 @@ def interpreted_sections(
     interpretation: Interpretation, beats_ms: Sequence[float], bars: Sequence[Bar]
 ) -> list[Section]:
     """Its sections, moved to the nearest bar line. Empty when it named none."""
+    return heard_sections(
+        [
+            RawSection(beats_ms[section.startBeat], section.name)
+            for section in interpretation.sections
+            if section.startBeat < len(beats_ms)
+        ],
+        bars,
+    )
+
+
+def heard_sections(sections: Sequence[RawSection], bars: Sequence[Bar]) -> list[Section]:
+    """Each from the bar line nearest to its start until the next one."""
     named: dict[int, str] = {}
-    for section in sorted(interpretation.sections, key=lambda s: s.startBeat):
-        name = section.name.strip()
-        if name and section.startBeat < len(beats_ms):
-            named[_nearest_bar(beats_ms[section.startBeat], bars)] = name
+    for section in sorted(sections, key=lambda s: s.start_ms):
+        if bars and (name := section.name.strip()):
+            named[_nearest_bar(section.start_ms, bars)] = name
     if not named:
         return []
     starts = sorted(named)

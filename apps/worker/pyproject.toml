@@ -111,6 +111,7 @@ allowed-unresolved-imports = [
   "mir_eval.**",
   "onnxruntime.**",
   "pretty_midi.**",
+  "safetensors.**",
   "soundfile.**",
   "torch.**",
 ]

@@ -67,6 +67,13 @@ class RawChord:
 
 
 @dataclass(frozen=True)
+class RawSection:
+    start_ms: float
+    name: str
+    """What people call it, like Verse. It lasts until the next one."""
+
+
+@dataclass(frozen=True)
 class RawNote:
     start_ms: float
     end_ms: float
@@ -118,6 +125,15 @@ class NoteTranscriber(Protocol):
     def transcribe(self, guitar: Audio, report: Report) -> list[RawNote]: ...
 
 
+class SectionNamer(Protocol):
+    name: str
+    version: str
+
+    def find(self, audio: Audio, report: Report) -> list[RawSection]:
+        """In order, from the start of the recording."""
+        ...
+
+
 class Interpreter(Protocol):
     """Makes musical sense of the measurements. The real one asks the API, which asks Astra."""
 
@@ -138,3 +154,5 @@ class Stages:
     chords: ChordDetector
     notes: NoteTranscriber
     device: str = "cpu"
+    sections: SectionNamer | None = None
+    """None = the parts are found by their chords."""
