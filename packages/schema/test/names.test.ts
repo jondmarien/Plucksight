@@ -148,8 +148,21 @@ describe("the song that YouTube names in a video", () => {
     ] as const)
       expect(inVideo(title, channel)).toEqual({ facts, isSure: true });
     expect(inVideo("Lantern Road", "Good Old Songs")).toEqual({ facts, isSure: false });
+    // The channel can be of any of them.
     const both = { artist: "The Porch Swings, June" };
-    expect(inVideo("Lantern Road", "The Porch Swings - Topic", both)?.isSure).toBe(true);
+    for (const [title, channel] of [
+      ["Lantern Road", "The Porch Swings - Topic"],
+      ["Lantern Road", "June - Topic"],
+      ["June - Lantern Road", "June"],
+      ["The Porch Swings & June: Lantern Road (Lyric Video)", "Good Old Songs"],
+      ["Lantern Road (feat. June)", "The Porch Swings"],
+    ] as const)
+      expect(inVideo(title, channel, both)?.isSure).toBe(true);
+    // These words can be in the name itself.
+    const named = { title: "Cover Me", artist: "Earth, Wind and Porch" };
+    expect(
+      inVideo("Earth, Wind and Porch - Cover Me", "Earth, Wind and Porch", named)?.isSure,
+    ).toBe(true);
   });
 
   test("is not taken from music in the background, a cover or somebody else's song", () => {
@@ -160,6 +173,9 @@ describe("the song that YouTube names in a video", () => {
       ["How to play Lantern Road by The Porch Swings", "June"],
       ["The Porch Swings - Lantern Road KARAOKE", "Sing"],
       ["Copper Kettle - Lantern Road", "Copper Kettle"],
+      ["The Porch Swings - Lantern Road, Pt. 2", "The Porch Swings"],
+      ["Lantern Road (Live in June)", "The Porch Swings"],
+      ["Evening on Lantern Road", "The Porch Swings - Topic"],
     ] as const)
       expect(inVideo(title, channel)).toBeNull();
     expect(inVideo("Lantern Road", "The Porch Swings - Topic", { title: null })).toBeNull();
