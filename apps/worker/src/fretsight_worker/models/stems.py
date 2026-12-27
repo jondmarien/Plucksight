@@ -13,12 +13,20 @@ MIN_GUITAR_SHARE = 0.003
 """Energy compared with the mix, about -25 dB. A stem below this holds leakage, not a guitar."""
 
 
-def write_stems(mix: Samples, *, guitar: Samples, vocals: Samples, out_dir: Path) -> Stems:
-    """Without a guitar the guitar tracks are None, so that notes are taken from the mix instead.
+def write_stems(
+    mix: Samples,
+    *,
+    guitar: Samples,
+    vocals: Samples,
+    rhythm: Samples | None = None,
+    out_dir: Path,
+) -> Stems:
+    """Without a guitar the guitar tracks are None.
 
     The model sometimes files a guitar under piano or "other", which leaves its guitar stem empty.
+    `rhythm` is the bass and the drums together. Without it there is no `band` and no `vocals`.
     """
-    if not mix.shape == guitar.shape == vocals.shape:
+    if any(stem.shape != mix.shape for stem in (guitar, vocals, rhythm) if stem is not None):
         raise ValueError("Stems must have the same length as the mix")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -32,6 +40,8 @@ def write_stems(mix: Samples, *, guitar: Samples, vocals: Samples, out_dir: Path
         instrumental=write("instrumental.wav", mix - vocals),
         guitarless=write("guitarless.wav", mix - guitar) if has_guitar else None,
         guitar=write("guitar.wav", guitar) if has_guitar else None,
+        band=write("band.wav", mix - vocals - rhythm) if rhythm is not None else None,
+        vocals=write("vocals.wav", vocals) if rhythm is not None else None,
     )
 
 

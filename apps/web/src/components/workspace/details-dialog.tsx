@@ -1,6 +1,7 @@
 import type { Edit } from "@fretsight/schema";
 import { formText } from "../../lib/forms.ts";
 import { keyAt, keyFrom, keyName, keysOf } from "../../lib/keys.ts";
+import { isMadeForGuitar } from "../../lib/original.ts";
 import { AstraReport } from "./astra-report.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Field } from "../ui/field.tsx";
@@ -31,6 +32,13 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="About this song" onClose={onClose} testId="details-dialog">
+      {isMadeForGuitar(song) ? (
+        <p className="mb-4" data-testid="made-for-guitar">
+          <strong>This tab was made for the guitar.</strong> We heard hardly any guitar in the
+          recording. So the tab has what the other instruments or the singer play, with the bass of
+          the chords. It is not what somebody played.
+        </p>
+      ) : null}
       {detail.astra ? <AstraReport run={detail.astra} /> : null}
       <form
         className="grid gap-4"

@@ -108,6 +108,15 @@ def test_range_warnings_describe_the_latest_setup_only() -> None:
     assert "Something else" in again.provenance.warnings
 
 
+def test_an_arrangement_for_the_guitar_keeps_its_name() -> None:
+    song = demo_song()
+    first, *others = song.arrangements
+    arranged = first.model_copy(update={"name": "Arranged for guitar"})
+    song = song.model_copy(update={"arrangements": [arranged, *others]})
+    assert rearrange(song, request(capo=0)).arrangements[0].name == "Arranged for guitar"
+    assert rearrange(demo_song(), request(capo=0)).arrangements[0].name == "Original"
+
+
 def test_the_input_is_not_changed() -> None:
     song = demo_song()
     rearrange(song, request(DROP_D, 5, 3))

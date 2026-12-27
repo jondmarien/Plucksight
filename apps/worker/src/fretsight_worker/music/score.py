@@ -16,7 +16,8 @@ from fretsight_worker.contracts import (
     Tuning,
     TuningSuggestion,
 )
-from fretsight_worker.music.arrange import arrange
+from fretsight_worker.music.arrange import ORIGINAL, arrange
+from fretsight_worker.music.for_guitar import ARRANGED, into_reach, with_bass
 from fretsight_worker.music.grid import build_bars
 from fretsight_worker.music.interpretation import (
     interpreted_chords,
@@ -56,12 +57,15 @@ def build_score(
     duration_ms: float,
     *,
     interpretation: Interpretation | None = None,
+    for_guitar: bool = False,
 ) -> Score:
     """Bars, chords, a tuning and three arrangements from what the models heard.
 
     An `interpretation` has the last word on chords, false notes and section names, and an opinion
     on the tuning and the simplified versions. Its beats count in `grid.beats_ms` and its false
     notes in `notes`, so both must be in the order in which they were sent.
+
+    `for_guitar` says that the notes are from other instruments and make a new part for the guitar.
 
     Never fails on poor input: missing beats, chords or notes give an emptier score and a warning.
     """
@@ -70,6 +74,8 @@ def build_score(
         warnings.append("No steady beat was found, so the bars are an even grid.")
     if interpretation:
         notes = real_notes(notes, interpretation)
+    if for_guitar:
+        notes = into_reach(notes)
     bars, sync_points, tempo = build_bars(grid, duration_ms, notes)
     if interpretation:
         chords = interpreted_chords(interpretation, grid.beats_ms, chords, bars)
@@ -82,6 +88,8 @@ def build_score(
             e.model_copy(update={"symbol": transpose_symbol(e.symbol, 0, flats=flats)})
             for e in events
         ]
+    if for_guitar:
+        grid_notes = with_bass(grid_notes, events, bars)
     if not any(event.symbol != NO_CHORD for event in events):
         warnings.append("No chords were found, so there is no strumming version.")
     if not grid_notes:
@@ -94,7 +102,15 @@ def build_score(
     start = starting_setup(suggestions)
     tuning, capo = start.tuning, start.capo
     style = interpretation.style if interpretation else None
-    arranged = arrange(grid_notes, events, bars, tuning, capo, style=style)
+    arranged = arrange(
+        grid_notes,
+        events,
+        bars,
+        tuning,
+        capo,
+        style=style,
+        name=ARRANGED if for_guitar else ORIGINAL,
+    )
     return Score(
         tempo_bpm=tempo,
         key=key,

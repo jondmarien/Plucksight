@@ -68,6 +68,20 @@ def test_remote_stems_are_written(make_audio, tmp_path: Path, recorder) -> None:
     assert max(report.values) < 0.9
 
 
+def test_the_rest_of_the_band_comes_along(make_audio, tmp_path: Path) -> None:
+    def thirds(flac: bytes) -> dict[str, bytes]:
+        mix = decode_flac(flac, 10**9)
+        return halves(flac) | {"rhythm": encode_flac(mix / 4)}
+
+    audio = make_audio()
+    stems = separator(FakeCall(thirds)).separate(audio, tmp_path / "new", lambda _: None)
+    assert np.allclose(read_stereo(stems.band), read_stereo(audio.path) / 2, atol=1e-3)
+    # What was deployed on Modal before this has only two.
+    stems = separator(FakeCall(halves)).separate(audio, tmp_path / "old", lambda _: None)
+    assert stems.guitar is not None
+    assert (stems.band, stems.vocals) == (None, None)
+
+
 def test_cancelling_stops_the_remote_call(make_audio, tmp_path: Path, recorder) -> None:
     call = FakeCall(halves, pending=100)
     ticks = iter(range(1000))
@@ -127,6 +141,8 @@ def test_it_gives_up_after_the_deadline(make_audio, tmp_path: Path) -> None:
 def test_bad_replies_are_refused() -> None:
     good = encode_flac(np.zeros((2, 1000), np.float32))
     short = encode_flac(np.zeros((2, 999), np.float32))
+    three = {"guitar": good, "vocals": good, "rhythm": good}
+    assert set(parse_reply(three, 1000)) == set(three)
     assert set(parse_reply({"guitar": good, "vocals": good}, 1000)) == {"guitar", "vocals"}
     for reply in (
         None,
@@ -135,6 +151,8 @@ def test_bad_replies_are_refused() -> None:
         {"guitar": good, "vocals": "text"},
         {"guitar": good, "vocals": b"not audio"},
         {"guitar": good, "vocals": short},
+        {"guitar": good, "rhythm": good},
+        {"guitar": good, "vocals": good, "rhythm": short},
         {"guitar": good, "vocals": b"\0" * 2_000_000},
     ):
         with pytest.raises((ValueError, RuntimeError)):

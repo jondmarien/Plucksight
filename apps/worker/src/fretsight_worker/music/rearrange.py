@@ -28,7 +28,8 @@ def rearrange(song: SongAnalysis, request: Request) -> SongAnalysis:
     transposition, or by an octave when the new setup cannot reach them.
     """
     shift = request.transpose - song.transpose
-    original = next(a for a in song.arrangements if a.id == "original").bars
+    before = next(a for a in song.arrangements if a.id == "original")
+    original = before.bars
     key = transpose_key(song.key, shift)
     flats = key_uses_flats(key.tonic, key.mode) if key else None
     chords = song.chords
@@ -70,6 +71,7 @@ def rearrange(song: SongAnalysis, request: Request) -> SongAnalysis:
                 request.tuning,
                 request.capo,
                 style=style_of(song.arrangements),
+                name=before.name,
             ),
             "provenance": provenance,
         }

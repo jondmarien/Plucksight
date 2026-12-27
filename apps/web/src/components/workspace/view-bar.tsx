@@ -6,12 +6,14 @@ export type SimpleStyle = Exclude<ArrangementId, "original">;
 
 interface ArrangementPickerProps {
   value: ArrangementId;
+  /** What the first version is called: a song without a guitar has one arranged for it. */
+  name: string;
   /** The simplified version to go to. */
   simple: SimpleStyle;
   onChange: (id: ArrangementId) => void;
 }
 
-export function ArrangementPicker({ value, simple, onChange }: ArrangementPickerProps) {
+export function ArrangementPicker({ value, name, simple, onChange }: ArrangementPickerProps) {
   return (
     <div className="arrangement-picker">
       <div className="segments" role="group" aria-label="Version">
@@ -21,7 +23,7 @@ export function ArrangementPicker({ value, simple, onChange }: ArrangementPicker
           onClick={() => onChange("original")}
           data-testid="arrangement-original"
         >
-          Original
+          {name}
         </button>
         <button
           type="button"

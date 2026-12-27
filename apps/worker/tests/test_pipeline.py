@@ -3,6 +3,7 @@
 import json
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,22 @@ class FakeSeparator(Fake):
         return Stems(*paths)
 
 
+class WholeBand(FakeSeparator):
+    """Also has the other instruments and the singer, and a guitar track unless told otherwise."""
+
+    def __init__(self, *, guitar: bool = True) -> None:
+        self._guitar = guitar
+
+    def separate(self, audio: Audio, out_dir: Path, report) -> Stems:
+        stems = super().separate(audio, out_dir, report)
+        band, vocals = out_dir / "band.wav", out_dir / "vocals.wav"
+        for path in (band, vocals):
+            path.write_bytes(audio.path.read_bytes())
+        if not self._guitar:
+            stems = replace(stems, guitar=None, guitarless=None)
+        return replace(stems, band=band, vocals=vocals)
+
+
 class NoSeparator(Fake):
     def separate(self, audio: Audio, out_dir: Path, report) -> Stems:
         return Stems(None, None, None)
@@ -71,6 +88,20 @@ class FakeNotes(Fake):
         self.heard.append(guitar.path.name)
         pitches = [43, 55, 59, 62] * 4
         return [RawNote(500 * i, 500 * i + 450, midi, 0.9) for i, midi in enumerate(pitches)]
+
+
+class NotesIn(Fake):
+    """Hears notes in some of the sounds, and nothing in the others."""
+
+    def __init__(self, *sounds: str) -> None:
+        self.sounds = sounds
+        self.heard: list[str] = []
+
+    def transcribe(self, guitar: Audio, report) -> list[RawNote]:
+        report(0.5)
+        self.heard.append(guitar.path.stem)
+        count = 16 if guitar.path.stem in self.sounds else 0
+        return [RawNote(500 * i, 500 * i + 450, 76 + i % 3, 0.9) for i in range(count)]
 
 
 class DoubtfulNotes(Fake):
@@ -162,6 +193,34 @@ def test_without_separation_the_mix_is_used_and_the_user_is_told(tmp_path: Path)
     assert chosen.notes.heard == ["original.wav"]
     warnings = state.completed.analysis.provenance.warnings
     assert any("not separated" in warning for warning in warnings)
+
+
+@pytest.mark.parametrize(
+    ("notes_in", "guitar", "heard", "name"),
+    [
+        (["guitar", "band"], True, ["guitar"], "Original"),
+        (["band"], True, ["guitar", "band"], "Arranged for guitar"),
+        (["vocals"], True, ["guitar", "band", "vocals"], "Arranged for guitar"),
+        ([], True, ["guitar", "band", "vocals"], "Original"),
+        (["band"], False, ["band"], "Arranged for guitar"),
+        (["original"], False, ["band", "vocals", "original"], "Original"),
+    ],
+)
+def test_a_song_with_hardly_any_guitar_is_arranged_from_the_others(
+    tmp_path: Path, notes_in: list[str], guitar: bool, heard: list[str], name: str
+) -> None:
+    notes = NotesIn(*notes_in)
+    state = analyze(tmp_path, stages(separator=WholeBand(guitar=guitar), notes=notes))
+    song = state.completed.analysis
+    assert notes.heard == heard
+    assert song.arrangements[0].name == name
+    # The tracks to play along to are the same as ever.
+    assert ("guitar" in state.tracks) is guitar
+    assert not {"band", "vocals"} & set(state.tracks)
+    if name != "Original":
+        # The part went down an octave, and the chords G and Em gave it a bass.
+        assert set(original_pitches(state)) == {64, 65, 66, 43, 40}
+        assert not any("not separated" in warning for warning in song.provenance.warnings)
 
 
 def original_pitches(state: JobState) -> list[int]:

@@ -74,6 +74,8 @@ def test_stems_of_another_length_are_refused(tmp_path: Path) -> None:
     mix, short = np.zeros((2, 10), np.float32), np.zeros((2, 9), np.float32)
     with pytest.raises(ValueError, match="same length"):
         write_stems(mix, guitar=short, vocals=mix, out_dir=tmp_path)
+    with pytest.raises(ValueError, match="same length"):
+        write_stems(mix, guitar=mix, vocals=mix, rhythm=short, out_dir=tmp_path)
 
 
 def test_no_separation(make_audio, tmp_path: Path, recorder) -> None:
