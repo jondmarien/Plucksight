@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { SongSummary } from "@fretsight/schema";
-import { findDuplicates, plainName } from "../src/lib/duplicates.ts";
+import type { FileDetails, SongSummary } from "@fretsight/schema";
+import { findDuplicates } from "../src/lib/duplicates.ts";
 
 const song = (values: Partial<SongSummary>): SongSummary => ({
   id: "s1",
@@ -14,42 +14,26 @@ const song = (values: Partial<SongSummary>): SongSummary => ({
   job: null,
   madeWith: null,
   sourceBytes: null,
+  fileDetails: null,
+  cover: null,
   createdAt: 1,
   updatedAt: 1,
   ...values,
 });
 const video = { videoId: "dQw4w9WgXcQ", title: "Porch Light (Official Video)", channel: "Demo" };
-const file = (name: string, bytes = 1000) => ({ fileName: `${name}.mp3`, bytes });
-
-describe("the plain name of a song", () => {
-  test("leaves out what says nothing about which song it is", () => {
-    for (const name of [
-      "Porch Light",
-      "porch-light",
-      "01 - Porch Light",
-      "Porch Light (Official Video)",
-      "Porch Light [Official Music Video] HD",
-      "Porch Light (Lyrics)",
-      "Porch Light - Official Lyric Video",
-      "Porch Light | Official Audio",
-      "Porch Light Official Music Video HD",
-      "01 Porch Light",
-      "01_Porch_Light_(Official_Video)",
-    ])
-      expect(plainName(name)).toBe("porch light");
-    expect(plainName("Caf\u00e9 Don\u2019t")).toBe("cafe dont");
-  });
-
-  test("keeps what does", () => {
-    expect(plainName("Porch Light (Live)")).toBe("porch light live");
-    expect(plainName("7 Lanterns")).toBe("7 lanterns");
-    expect(plainName("Video Star")).toBe("video star");
-    expect(plainName("Music for a Porch")).toBe("music for a porch");
-    expect(plainName("Music for a Porch (Official Video)")).toBe("music for a porch");
-    expect(plainName("Porch Music")).toBe("porch music");
-    expect(plainName("Official Video")).toBe("official video");
-    expect(plainName("\u6708\u306e\u6b4c")).toBe("\u6708\u306e\u6b4c");
-  });
+const file = (name: string, bytes = 1000) => ({
+  fileName: `${name}.mp3`,
+  bytes,
+  details: null,
+  durationMs: null,
+});
+const tags = (values: Partial<FileDetails>): FileDetails => ({
+  title: null,
+  artist: null,
+  album: null,
+  year: null,
+  isrc: null,
+  ...values,
 });
 
 describe("songs that are there already", () => {
@@ -60,11 +44,13 @@ describe("songs that are there already", () => {
       "https://youtu.be/dQw4w9WgXcQ",
       "youtube.com/shorts/dQw4w9WgXcQ",
     ])
-      expect(findDuplicates(songs, { link })).toMatchObject([{ same: "video" }]);
-    expect(findDuplicates(songs, { link: "https://youtu.be/aaaaaaaaaaa" })).toEqual([]);
+      expect(findDuplicates(songs, { link, video: null })).toMatchObject([{ same: "video" }]);
+    expect(findDuplicates(songs, { link: "https://youtu.be/aaaaaaaaaaa", video: null })).toEqual(
+      [],
+    );
     // A mix that was started from the video, now at another one.
     const mix = "https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDdQw4w9WgXcQ";
-    expect(findDuplicates(songs, { link: mix })).toEqual([]);
+    expect(findDuplicates(songs, { link: mix, video: null })).toEqual([]);
   });
 
   test("the same file is found by its size, whatever it is called now", () => {
@@ -98,5 +84,63 @@ describe("songs that are there already", () => {
 
   test("names without a letter are not all the same", () => {
     expect(findDuplicates([song({ title: "!!!" })], file("???"))).toEqual([]);
+  });
+
+  const swings = { title: "Lantern Road", artist: "The Porch Swings" };
+  const tagged = (details: Partial<FileDetails>, durationMs: number | null = null) => ({
+    ...file("x7f3", 5),
+    details: tags(details),
+    durationMs,
+  });
+
+  test("the tags count, whatever the file is called and how it was packed", () => {
+    const known = song({ ...swings, durationMs: 200_000 });
+    const added = tagged({ title: "Lantern Road (Remastered)", artist: "Porch Swings feat. June" });
+    expect(findDuplicates([known], added)).toMatchObject([{ same: "song" }]);
+    expect(findDuplicates([known], { ...added, durationMs: 201_500 })).toMatchObject([
+      { same: "song" },
+    ]);
+    expect(findDuplicates([known], { ...added, durationMs: 260_000 })).toMatchObject([
+      { same: "version" },
+    ]);
+  });
+
+  test("a song that was renamed is found by the tags it came with", () => {
+    const renamed = song({ title: "Our song", artist: null, fileDetails: tags(swings) });
+    expect(findDuplicates([renamed], tagged(swings))).toMatchObject([{ same: "song" }]);
+  });
+
+  test("one code is one recording", () => {
+    const isrc = "QZABC2400001";
+    const known = song({ title: "Our song", fileDetails: tags({ isrc }) });
+    expect(findDuplicates([known], tagged({ isrc }))).toMatchObject([{ same: "recording" }]);
+    expect(findDuplicates([known], tagged({ isrc: "QZABC2400002" }))).toEqual([]);
+  });
+
+  test("another artist's song of the same name is another song", () => {
+    const known = song(swings);
+    const other = { title: "Lantern Road", artist: "Someone Else" };
+    expect(findDuplicates([known], tagged(other))).toEqual([]);
+    expect(findDuplicates([known], { ...tagged(other), fileName: "Lantern Road.mp3" })).toEqual([]);
+    // Without an artist nobody can tell, so it is asked.
+    expect(findDuplicates([known], tagged({ title: "Lantern Road" }))).toMatchObject([
+      { same: "name" },
+    ]);
+  });
+
+  test("another video, or a file, of a song that is there is found by what YouTube says", () => {
+    const link = "https://youtu.be/bbbbbbbbbbb";
+    const uploaded = song(swings);
+    const at = (title: string, channel: string) => ({
+      link,
+      video: { videoId: "bbbbbbbbbbb", title, channel },
+    });
+    const official = at("The Porch Swings - Lantern Road (Official Video)", "PorchSwingsVEVO");
+    expect(findDuplicates([uploaded], official)).toMatchObject([{ same: "song" }]);
+    const fan = at("The Porch Swings - Lantern Road [Lyrics]", "Somebody");
+    expect(findDuplicates([uploaded], fan)).toMatchObject([{ same: "name" }]);
+    const fromVideo = song({ title: "Mine", youtube: official.video });
+    expect(findDuplicates([fromVideo], tagged(swings))).toMatchObject([{ same: "song" }]);
+    expect(findDuplicates([uploaded], at("Something Else", "PorchSwingsVEVO"))).toEqual([]);
   });
 });

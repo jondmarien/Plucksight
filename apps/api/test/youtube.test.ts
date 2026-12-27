@@ -188,3 +188,17 @@ test("one person cannot make the server ask YouTube without end", async () => {
   expect(calls).toBe(20);
   expect((await other.json("POST", "/api/songs/youtube", { url, promise: 1 })).status).toBe(422);
 });
+
+test("a video can be looked up before a song is made of it", async () => {
+  await using harness = await createHarness();
+  const owner = await harness.client("a@example.com");
+  const look = (url: string) => owner.json("POST", "/api/songs/youtube/info", { url });
+  const response = await look(`https://youtu.be/${VIDEO_ID}`);
+  expect(await response.json()).toEqual({
+    videoId: VIDEO_ID,
+    title: "Porch Light (Live)",
+    channel: "Demo Channel",
+  });
+  expect(await (await owner.send("GET", "/api/songs")).json()).toEqual([]);
+  expect((await look("https://example.com/")).status).toBe(400);
+});

@@ -71,6 +71,13 @@
       "when": 1798346349059,
       "tag": "0009_made_with",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798350161124,
+      "tag": "0010_song_details",
+      "breakpoints": true
     }
   ]
 }

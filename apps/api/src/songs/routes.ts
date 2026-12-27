@@ -1,11 +1,14 @@
 import {
   CreateYouTubeSongSchema,
   extractVideoId,
+  type FileDetails,
+  FileDetailsSchema,
   LyricsSchema,
   PatchSongSchema,
   RearrangeSongSchema,
   SongDetailSchema,
   SongSummarySchema,
+  YouTubeInfoSchema,
 } from "@fretsight/schema";
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
@@ -36,13 +39,35 @@ const EDITS_LIMIT = 4 * 1024 * 1024;
 
 /** `UPLOAD_PROMISE.version`. Without it a public server answers `promise_needed`. */
 const PromiseQuery = z.object({ promise: z.string().optional() });
+/** `FileDetails` as JSON. What a file says about itself is never worth refusing the file for. */
+const DetailsQuery = z.object({
+  details: z
+    .string()
+    .max(8000)
+    .optional()
+    .transform((text): FileDetails | null => {
+      try {
+        const { title, artist, album, ...rest } = FileDetailsSchema.parse(JSON.parse(text ?? ""));
+        const clean = (tag: string | null) => (tag && cleanText(tag)) || null;
+        return { title: clean(title), artist: clean(artist), album: clean(album), ...rest };
+      } catch {
+        return null;
+      }
+    }),
+});
+/** The browser makes the picture small first: 320 pixels wide is about 30 KB. */
+const COVER_LIMIT = 256 * 1024;
 const UploadQuery = z.object({
   title: z.string().max(1000).default("").transform(cleanText),
   source: z.enum(["upload", "recording"]).default("upload"),
   ...PromiseQuery.shape,
+  ...DetailsQuery.shape,
 });
 /** With `redo` the tab is worked out again too, and not only the tracks. */
-const AudioQuery = PromiseQuery.extend({ redo: z.literal("true").optional() });
+const AudioQuery = PromiseQuery.extend({
+  redo: z.literal("true").optional(),
+  ...DetailsQuery.shape,
+});
 const DEFAULT_TITLE = { upload: "Untitled song", recording: "Untitled recording" };
 
 const songResponse = json(SongDetailSchema, "The song.");
@@ -75,6 +100,20 @@ const youtubeRoute = createRoute({
   middleware: limitBody(JSON_LIMIT),
   request: { body: jsonBody(CreateYouTubeSongSchema) },
   responses: { 201: songResponse, ...errors },
+});
+const videoRoute = createRoute({
+  method: "post",
+  path: "/youtube/info",
+  middleware: limitBody(JSON_LIMIT),
+  request: { body: jsonBody(CreateYouTubeSongSchema.pick({ url: true })) },
+  responses: { 200: json(YouTubeInfoSchema, "What YouTube says about a video."), ...errors },
+});
+const coverRoute = createRoute({
+  method: "put",
+  path: "/{id}/cover",
+  middleware: limitBody(COVER_LIMIT),
+  request: { params: IdParam },
+  responses: { 200: songResponse, ...errors },
 });
 const uploadRoute = createRoute({
   method: "post",
@@ -158,6 +197,14 @@ export function songRoutes(deps: SongRoutesDeps) {
     }
   }
 
+  async function lookUp(c: Context<AppEnv>, url: string) {
+    const videoId = extractVideoId(url);
+    if (!videoId)
+      throw new HttpError(400, "invalid_request", "That is not a link to a YouTube video.");
+    youtubeLimiter.take(c.var.user.id);
+    return fetchYouTubeInfo(fetcher, videoId);
+  }
+
   /** Somebody's own server does not ask, so there is nothing to keep either. */
   const promiseFrom = (given: unknown) => (config.publicServer ? requirePromise(given) : null);
 
@@ -172,27 +219,30 @@ export function songRoutes(deps: SongRoutesDeps) {
     })
     .openapi(youtubeRoute, async (c) => {
       const { url, promise } = c.req.valid("json");
-      const videoId = extractVideoId(url);
-      if (!videoId)
-        throw new HttpError(400, "invalid_request", "That is not a link to a YouTube video.");
       const promised = promiseFrom(promise);
-      youtubeLimiter.take(c.var.user.id);
-      const info = await fetchYouTubeInfo(fetcher, videoId);
+      const info = await lookUp(c, url);
       return c.json(songs.createFromYouTube(c.var.user.id, info, promised), 201);
     })
+    .openapi(videoRoute, async (c) => c.json(await lookUp(c, c.req.valid("json").url), 200))
+    .openapi(coverRoute, async (c) => {
+      const jpeg = Buffer.from(await c.req.arrayBuffer());
+      if (!(jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg[2] === 0xff))
+        throw new HttpError(400, "invalid_request", "The picture has to be a JPEG.");
+      return c.json(songs.saveCover(c.var.user.id, c.req.valid("param").id, jpeg), 200);
+    })
     .openapi(uploadRoute, async (c) => {
-      const { title, source, promise } = c.req.valid("query");
+      const { title, source, promise, details } = c.req.valid("query");
       const promised = promiseFrom(Number(promise));
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) => songs.assertCanUpload(userId, uploading));
-      const input = { title: title || DEFAULT_TITLE[source], source };
+      const input = { title: title || DEFAULT_TITLE[source], source, details };
       return c.json(await songs.createFromFile(userId, file, promised, input), 201);
     })
     .openapi(audioRoute, async (c) => {
       const { id } = c.req.valid("param");
-      const { promise, redo } = c.req.valid("query");
+      const { promise, redo, details } = c.req.valid("query");
       const promised = promiseFrom(Number(promise));
-      const options = { redo: redo === "true" };
+      const options = { redo: redo === "true", details };
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) =>
         songs.assertCanAttachAudio(userId, id, uploading, options),

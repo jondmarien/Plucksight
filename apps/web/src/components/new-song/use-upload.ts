@@ -3,7 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { api } from "../../lib/api/client.ts";
+import { saveCover } from "../../lib/api/mutations.ts";
 import { songsQuery } from "../../lib/api/queries.ts";
+import type { ReadFile } from "../../lib/file-details.ts";
 import { formatBytes } from "../../lib/format.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import type { Given } from "../library/promise-check.tsx";
@@ -12,6 +14,8 @@ interface Take extends Given {
   file: Blob;
   title: string;
   source: "upload" | "recording";
+  /** What the file says about itself. */
+  read?: ReadFile;
 }
 
 const letGo = (): boolean => false;
@@ -26,15 +30,18 @@ export function useUpload(config: ServerConfig | undefined, onCreated: (id: stri
   const [progress, setProgress] = useState(0);
   const [tooLarge, setTooLarge] = useState(false);
   const upload = useMutation({
-    mutationFn: ({ file, title, source, promise }: Take) => {
+    mutationFn: async ({ file, title, source, promise, read }: Take) => {
       abort.current = new AbortController();
-      return api.createFromFile(file, {
+      const song = await api.createFromFile(file, {
         title,
         source,
         ...(promise ? { promise } : {}),
+        details: read?.details ?? null,
         onProgress: setProgress,
         signal: abort.current.signal,
       });
+      if (read) await saveCover(song.id, read);
+      return song;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true }),
   });

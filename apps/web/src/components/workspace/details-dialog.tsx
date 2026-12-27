@@ -47,6 +47,17 @@ export function DetailsDialog({ onClose, onRedo }: DetailsDialogProps) {
           the chords. It is not what somebody played.
         </p>
       ) : null}
+      {detail.cover || detail.fileDetails?.album ? (
+        <div className="mb-4 flex items-center gap-4" data-testid="file-details">
+          {detail.cover ? <img src={detail.cover} alt="Cover" className="song-cover" /> : null}
+          {detail.fileDetails?.album ? (
+            <p>
+              <span className="block text-sm text-soft">Album</span>
+              {[detail.fileDetails.album, detail.fileDetails.year].filter(Boolean).join(", ")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {detail.astra ? <AstraReport run={detail.astra} /> : null}
       <form
         className="grid gap-4"

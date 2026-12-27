@@ -12,6 +12,9 @@ const SHOWN = 4;
 const REASONS: Record<SameAs, string> = {
   video: "Same video",
   file: "Same file",
+  recording: "Same recording",
+  song: "Same song and artist",
+  version: "Same song, another length",
   name: "Same name",
 };
 
@@ -21,18 +24,25 @@ export function useDuplicateCheck() {
   const [found, setFound] = useState<{ songs: Duplicate[]; add: () => void } | null>(null);
 
   const looking = useRef(false);
-  const before = async (added: NewSong, add: () => void): Promise<void> => {
+  /** `add` gets what `added` brought. */
+  const before = async <T extends NewSong>(
+    added: Promise<T>,
+    add: (song: T) => void,
+  ): Promise<void> => {
     // A second press while the list loads would add the song twice.
     if (looking.current) return;
     looking.current = true;
     // Fresh, because another device may have added it. A list that does not load stops nobody.
-    const songs: SongSummary[] = await client
-      .fetchQuery({ ...songsQuery, staleTime: 0, retry: false })
-      .catch(() => []);
+    const [songs, song] = await Promise.all([
+      client
+        .fetchQuery({ ...songsQuery, staleTime: 0, retry: false })
+        .catch((): SongSummary[] => []),
+      added,
+    ]);
     looking.current = false;
-    const duplicates = findDuplicates(songs, added);
-    if (duplicates.length === 0) add();
-    else setFound({ songs: duplicates, add });
+    const duplicates = findDuplicates(songs, song);
+    if (duplicates.length === 0) add(song);
+    else setFound({ songs: duplicates, add: () => add(song) });
   };
 
   const close = (): void => setFound(null);
@@ -56,7 +66,7 @@ interface DuplicateDialogProps {
 }
 
 function DuplicateDialog({ found, onClose, onAdd }: DuplicateDialogProps) {
-  const isSure = found.some(({ same }) => same !== "name");
+  const isSure = found.some(({ same }) => same !== "name" && same !== "version");
   const isOld = found.some(({ song }) => song.status === "ready" && song.madeWith !== VERSION);
   return (
     <Dialog

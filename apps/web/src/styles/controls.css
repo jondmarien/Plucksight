@@ -325,6 +325,13 @@
   .song-row:hover .song-row-link::after {
     background: color-mix(in oklch, var(--ink), transparent 95%);
   }
+  .song-cover {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+  }
   .song-row-link:focus-visible {
     outline: none;
   }

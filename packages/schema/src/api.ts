@@ -69,6 +69,21 @@ export const YouTubeInfoSchema = z.object({
   channel: z.string(),
 });
 
+const Tag = z.string().min(1).max(200).nullable();
+/** What a file says about itself. Nobody has checked it, and any of it can be missing. */
+export const FileDetailsSchema = z.object({
+  title: Tag,
+  artist: Tag,
+  album: Tag,
+  year: z.int().min(1000).max(2999).nullable(),
+  /** The code of one recording, the same in every shop. */
+  isrc: z
+    .string()
+    .regex(/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/)
+    .nullable(),
+});
+export type FileDetails = z.infer<typeof FileDetailsSchema>;
+
 export const JobViewSchema = z.object({
   id: z.string(),
   kind: JobKindSchema,
@@ -99,6 +114,10 @@ export const SongSummarySchema = z.object({
   madeWith: z.string().nullable(),
   /** Size of the last file that was sent for it. Null without one, and up to 0.1.3. */
   sourceBytes: z.int().nullable(),
+  /** From the last file that said anything. Title and artist above can have been changed since. */
+  fileDetails: FileDetailsSchema.nullable(),
+  /** Address of a small JPEG picture. */
+  cover: z.string().nullable(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });

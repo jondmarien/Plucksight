@@ -1,8 +1,10 @@
 import {
   type Edit,
+  type FileDetails,
   findSongProblems,
   type JobKind,
   type Promised,
+  readVideoName,
   type RearrangeRequest,
   type SongAnalysis,
   type SongDetail,
@@ -14,7 +16,7 @@ import {
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, song, stagedTrack, track } from "../db/schema.ts";
+import { cover, job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
 import { type JobService, YTDLP_DISABLED } from "../jobs/service.ts";
 import { mediaExpiry } from "../media/expiry.ts";
@@ -71,10 +73,7 @@ export class SongService {
   createFromYouTube(ownerId: string, youtube: YouTubeInfo, promise: Promised | null): SongDetail {
     const { ytdlpEnabled } = this.deps.config;
     return this.#create(ownerId, ytdlpEnabled, promise, {
-      title: youtube.title,
-      // YouTube makes these channels itself, one for each artist, and one for all compilations.
-      // Other channels can be anybody.
-      artist: /^(?!Various Artists )(.+) - Topic$/.exec(youtube.channel)?.[1] ?? null,
+      ...readVideoName(youtube),
       source: "youtube",
       youtubeId: youtube.videoId,
       youtubeTitle: youtube.title,
@@ -88,12 +87,18 @@ export class SongService {
     ownerId: string,
     file: string,
     promise: Promised | null,
-    { title, source }: { title: string; source: Exclude<SourceKind, "youtube"> },
+    {
+      title,
+      source,
+      details = null,
+    }: { title: string; source: Exclude<SourceKind, "youtube">; details?: FileDetails | null },
   ): Promise<SongDetail> {
     return this.#keepingFile(file, () =>
       this.#create(ownerId, true, promise, {
         title,
+        artist: details?.artist ?? null,
         source,
+        fileDetails: details,
         sourceFile: file,
         sourceBytes: this.deps.store.size(file),
       }),
@@ -128,7 +133,7 @@ export class SongService {
     id: string,
     file: string,
     promise: Promised | null,
-    { redo = false } = {},
+    { redo = false, details = null }: { redo?: boolean; details?: FileDetails | null } = {},
   ): Promise<SongDetail> {
     const { db, store, jobs, now } = this.deps;
     const { detail, replaced } = await this.#keepingFile(file, () =>
@@ -139,6 +144,9 @@ export class SongService {
         this.#update(tx, id, {
           sourceFile: file,
           sourceBytes: store.size(file),
+          ...(details && { fileDetails: details }),
+          // Once there is a tab, its artist is there to be seen and changed, also if it is empty.
+          ...(details && !row.artist && !row.analysis && { artist: details.artist }),
           mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
           audioRemoved: false,
         });
@@ -247,6 +255,30 @@ export class SongService {
       ];
     });
     await store.remove(files);
+  }
+
+  /** `jpeg` takes the place of the picture that the song has. */
+  saveCover(ownerId: string, id: string, jpeg: Buffer): SongDetail {
+    return writeTransaction(this.deps.db, (tx) => {
+      this.#owned(tx, ownerId, id);
+      tx.insert(cover)
+        .values({ songId: id, jpeg })
+        .onConflictDoUpdate({ target: cover.songId, set: { jpeg } })
+        .run();
+      this.#update(tx, id, { coverAt: this.deps.now() });
+      return this.#detail(tx, this.#owned(tx, ownerId, id));
+    });
+  }
+
+  cover(ownerId: string, id: string): Buffer {
+    const row = this.deps.db
+      .select({ jpeg: cover.jpeg })
+      .from(cover)
+      .innerJoin(song, eq(song.id, cover.songId))
+      .where(and(eq(song.id, id), eq(song.ownerId, ownerId)))
+      .get();
+    if (!row) throw notFound();
+    return row.jpeg;
   }
 
   trackFile(ownerId: string, id: string, kind: TrackKind): string {

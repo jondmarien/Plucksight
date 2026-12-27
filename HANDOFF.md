@@ -27,7 +27,14 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 **About working out a song again** (`SongService.redo`), for whoever changes the jobs:
 - It is a normal `analyze` job on a song that has a tab. Without a newer file the worker gets the stored `original` track, and that track is kept, so it is not encoded once more each time.
 - While it runs, the song is `queued` or `processing` and takes no edits. If it fails, the song is `ready` again with the old tab. Only Plucky's tips for the old tab are lost.
-- The check for songs that are there already is in the browser (`lib/duplicates.ts`): the id of the video, the size of the file, then the name. It only asks. Songs from before 0.1.4 have no size, so those are found by name.
+- The check for songs that are there already is in the browser (`lib/duplicates.ts`): the id of the video, the size of the file, the ISRC, title and artist, then the name. It only asks. Songs from before 0.1.4 have no size and no details, so those are found by title, artist and name.
+
+**About the details of a song** (title, artist, album, year, ISRC, cover), for whoever changes them:
+- The browser reads them before the upload (`lib/file-details.ts`, with `music-metadata`, MIT). It gives up after four seconds and never fails: a file without details is just as welcome. Do not use `mutagen` in the worker, it is GPL.
+- `song.file_details` is what the file said, and is not changed by edits. `title` and `artist` are what the user sees and changes. The check for songs that are there already compares both.
+- The cover is drawn again in the browser, 320 pixels at most, and the server takes only a JPEG up to 256 KB. It is in a table of its own, so it is in the backup and goes with the song. It does not expire with the audio.
+- Names are compared with `packages/schema/src/names.ts`. `readVideoName` only takes `A - B` apart when the channel is one of the two, because both ways round exist.
+- YouTube's oEmbed gives the title and the channel, and nothing else. More would need a key, or `yt-dlp`, which is off.
 
 Triplets and techniques both change the coach, so expect conflicts there.
 
@@ -43,7 +50,7 @@ About the hosting of the demo: Vercel builds `main` with the preset **Other** an
 
 **The first release that worked was [`v0.1.1`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.1).** Its images are public, and the install commands of the README were run with them on Linux with an Intel processor: the app started, and gave an invite code. `v0.1.0` has no images: its build failed on ARM, because `sphn` had to be compiled. CI has tested the images on ARM since [46](https://github.com/jondmarien/Plucksight/pull/46).
 
-Then, only when Jon says so: title, artist, album and cover read from the tags of an uploaded file. Later ideas: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
+Later ideas, only when Jon says so: a desktop app, an Android app that is installed by hand, and Demucs in the browser if separation is too slow.
 
 ## What was done on 2026-12-26
 | Pull request | What |

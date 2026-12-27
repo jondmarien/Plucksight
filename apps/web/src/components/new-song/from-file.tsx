@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readFileDetails } from "../../lib/file-details.ts";
 import { formatBytes, titleFromFileName } from "../../lib/format.ts";
 import { FileButton } from "../library/file-button.tsx";
 import { FileIcon } from "../ui/icons.tsx";
@@ -27,12 +28,17 @@ export function FromFile({ config, promise, onCreated }: NewSongProps) {
 
   const take = (file: File): void => {
     if (!promise.isGiven()) return;
-    const title = titleFromFileName(file.name);
-    void duplicates.before({ fileName: file.name, bytes: file.size }, () => {
+    const added = readFileDetails(file).then((read) => ({
+      fileName: file.name,
+      bytes: file.size,
+      ...read,
+    }));
+    void duplicates.before(added, (read) => {
+      const title = read.details?.title ?? titleFromFileName(file.name);
       const given = promise.use();
       if (!given) return;
       setName(file.name);
-      upload.send({ file, title, source: "upload", ...given });
+      upload.send({ file, title, source: "upload", read, ...given });
     });
   };
 

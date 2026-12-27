@@ -59,6 +59,8 @@ let song: SongDetail = {
   job: null,
   madeWith: null,
   sourceBytes: null,
+  fileDetails: null,
+  cover: null,
   createdAt: opened,
   updatedAt: opened,
   revision: 0,

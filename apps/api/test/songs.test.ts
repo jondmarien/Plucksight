@@ -519,6 +519,99 @@ describe("working out a song again", () => {
   });
 });
 
+describe("what a file says about itself", () => {
+  const details = {
+    title: "Lantern Road",
+    artist: "The Porch Swings",
+    album: "Late Summer",
+    year: 2024,
+    isrc: "QZABC2400001",
+  };
+  const send = (owner: Client, given: string) =>
+    owner.send(
+      "POST",
+      `/api/songs/upload?${new URLSearchParams({ title: "Lantern Road", promise: "1", details: given })}`,
+      { body: "source audio" },
+    );
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+  test("is kept, and stays when the names are changed", async () => {
+    const owner = await harness.client("a@example.com");
+    const { id } = SongDetailSchema.parse(
+      await (await send(owner, JSON.stringify(details))).json(),
+    );
+    expect(await owner.song(id)).toMatchObject({ artist: details.artist, fileDetails: details });
+    const lease = await harness.worker.lease();
+    expect(lease).toMatchObject({ artist: details.artist });
+    await harness.worker.track(lease, "original", "track");
+    await harness.worker.complete(lease, demoSong());
+    const { revision } = await owner.song(id);
+    const edits = [setTitle("Mine")];
+    expect((await owner.json("PATCH", `/api/songs/${id}`, { revision, edits })).status).toBe(200);
+    expect(await owner.song(id)).toMatchObject({
+      title: "Mine",
+      artist: "Someone",
+      fileDetails: details,
+    });
+  });
+
+  test("is cleaned, and never a reason to refuse the file", async () => {
+    const owner = await harness.client("a@example.com");
+    const odd = { ...details, artist: " \u0007 ", album: "Late\u0000\n Summer" };
+    const cleaned = SongDetailSchema.parse(await (await send(owner, JSON.stringify(odd))).json());
+    expect(cleaned.fileDetails).toMatchObject({ artist: null, album: "Late Summer" });
+    for (const broken of ["{", JSON.stringify({ ...details, year: "soon" })]) {
+      const response = await send(owner, broken);
+      expect(response.status).toBe(201);
+      expect(SongDetailSchema.parse(await response.json()).fileDetails).toBeNull();
+    }
+  });
+
+  test("goes to a song that waited for a file, without a change of its title", async () => {
+    await using waiting = await createHarness({ config: { ytdlpEnabled: false } });
+    const owner = await waiting.client("a@example.com");
+    const created = await owner.json("POST", "/api/songs/youtube", {
+      url: `https://youtu.be/${VIDEO_ID}`,
+      promise: 1,
+    });
+    const { id, title } = SongDetailSchema.parse(await created.json());
+    const query = new URLSearchParams({ promise: "1", details: JSON.stringify(details) });
+    await owner.send("PUT", `/api/songs/${id}/audio?${query}`, { body: "audio" });
+    expect(await owner.song(id)).toMatchObject({
+      title,
+      artist: details.artist,
+      fileDetails: details,
+    });
+  });
+
+  test("a cover is for its owner only, can be replaced, and goes with the song", async () => {
+    const { owner, id } = await readySong(harness);
+    const other = await harness.client("b@example.com");
+    const path = `/api/songs/${id}/cover`;
+    expect((await owner.song(id)).cover).toBeNull();
+    expect((await owner.send("GET", path)).status).toBe(404);
+    expect((await owner.send("PUT", path, { body: jpeg })).status).toBe(200);
+    const { cover } = await owner.song(id);
+    const answer = await owner.send("GET", cover!);
+    expect(answer.headers.get("content-type")).toBe("image/jpeg");
+    expect(answer.headers.get("cache-control")).toBe("private, no-store");
+    expect(new Uint8Array(await answer.arrayBuffer())).toEqual(jpeg);
+
+    expect((await other.send("GET", path)).status).toBe(404);
+    expect((await other.send("PUT", path, { body: jpeg })).status).toBe(404);
+    expect((await owner.send("PUT", path, { body: "<svg onload=alert(1)>" })).status).toBe(400);
+    const large = new Uint8Array(300 * 1024);
+    large.set(jpeg);
+    expect((await owner.send("PUT", path, { body: large })).status).toBe(413);
+
+    const newer = new Uint8Array([...jpeg, 4]);
+    expect((await owner.send("PUT", path, { body: newer })).status).toBe(200);
+    expect(new Uint8Array(await (await owner.send("GET", path)).arrayBuffer())).toEqual(newer);
+    await owner.send("DELETE", `/api/songs/${id}`);
+    expect(harness.db.select().from(schema.cover).all()).toEqual([]);
+  });
+});
+
 test("deleting a song removes its rows and files", async () => {
   const { owner, id } = await readySong(harness);
   await owner.send("PUT", `/api/songs/${id}/audio?promise=1`, { body: "more audio" });

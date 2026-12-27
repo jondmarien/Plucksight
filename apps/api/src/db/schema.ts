@@ -3,6 +3,7 @@ import type {
   AstraRun,
   AstraStatus,
   ErrorCode,
+  FileDetails,
   Interpretation,
   JobKind,
   JobStage,
@@ -16,6 +17,7 @@ import type {
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
+  blob,
   index,
   integer,
   primaryKey,
@@ -144,6 +146,9 @@ export const song = sqliteTable(
     madeWith: text("made_with"),
     /** Size of the last file the user sent, to notice when they send it once more. */
     sourceBytes: integer("source_bytes"),
+    fileDetails: text("file_details", { mode: "json" }).$type<FileDetails>(),
+    /** When the picture in `cover` was saved. Null without one. */
+    coverAt: integer("cover_at"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -152,6 +157,14 @@ export const song = sqliteTable(
     index("song_media_expiry_idx").on(table.mediaExpiresAt),
   ],
 );
+
+/** Apart from the song, so that a list of songs does not read every picture. */
+export const cover = sqliteTable("cover", {
+  songId: text("song_id")
+    .primaryKey()
+    .references(() => song.id, { onDelete: "cascade" }),
+  jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+});
 
 export const track = sqliteTable(
   "track",

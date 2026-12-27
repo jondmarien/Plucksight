@@ -1,74 +1,116 @@
-import { extractVideoId, type SongSummary } from "@fretsight/schema";
+import {
+  extractVideoId,
+  type FileDetails,
+  plainArtist,
+  plainName,
+  readVideoName,
+  type SongSummary,
+  type YouTubeInfo,
+} from "@fretsight/schema";
 import { fileStem, titleFromFileName } from "./format.ts";
 
-/** What somebody is about to add: a link, or a file. */
-export type NewSong = { link: string } | { fileName: string; bytes: number };
+/** What somebody is about to add, and what the video or the file says about itself. */
+export type NewSong =
+  | { link: string; video: YouTubeInfo | null }
+  | {
+      fileName: string;
+      bytes: number;
+      details: FileDetails | null;
+      durationMs: number | null;
+    };
 
-/** Why a song looks like the new one, the surest reason first. */
-export type SameAs = "video" | "file" | "name";
+/**
+ * Why a song looks like the new one, the surest reason first. `song` has the same title and artist,
+ * and so has `version`, but it is longer or shorter. `name` is only about how something is called.
+ */
+export type SameAs = "video" | "file" | "recording" | "song" | "version" | "name";
+const ORDER: SameAs[] = ["video", "file", "recording", "song", "version", "name"];
 export interface Duplicate {
   song: SongSummary;
   same: SameAs;
 }
 
-/** Words that people add to the name of a song, and that say nothing about which song it is. */
-const NOISE = "official|lyrics?|music|video|audio|visuali[sz]er|hd|hq|4k";
-const ONLY_NOISE = new RegExp(`^(?:(?:${NOISE})\\b\\s*)+$`);
-const IN_BRACKETS = /[([{]([^()[\]{}]*)[)\]}]/g;
-/** Without brackets or a dash, "music" and "video" can be a part of the name. These cannot. */
-const AT_THE_END =
-  /(?<=\S)\s+(?:official(?: music| lyrics?)?(?: video| audio| visuali[sz]er)|(?:music|lyrics?) video|hd|hq|4k)$/;
-const TRACK_NUMBER = /^\s*(?:\d{1,3}\s*[-._)]|0\d\s)\s*/;
+/** Files of one recording differ by a little silence. */
+const SAME_LENGTH_MS = 3000;
 
-/** The same for `01 - My Song (Official Video)` and `my song`. Live and acoustic versions stay apart. */
-export function plainName(name: string): string {
-  let plain = name
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
-    .toLowerCase()
-    .replace(TRACK_NUMBER, "")
-    .replaceAll("_", " ")
-    .replace(IN_BRACKETS, (group, inside: string) => (ONLY_NOISE.test(inside.trim()) ? " " : group))
-    .trim();
-  for (let before = ""; before !== plain;) {
-    before = plain;
-    const cut = Math.max(plain.lastIndexOf(" - "), plain.lastIndexOf("|"));
-    if (cut > 0 && ONLY_NOISE.test(plain.slice(cut).replace(/^[\s|-]+/, "")))
-      plain = plain.slice(0, cut).trim();
-    plain = plain.replace(AT_THE_END, "");
-  }
-  return plain
-    .replace(/['\u2019]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+interface Credit {
+  title: string;
+  artist: string | null;
+}
+interface Known {
+  /** Names with nothing else to go by, such as the one of a file. */
+  names: string[];
+  credits: Credit[];
 }
 
-/** `7_Lanterns.mp3` is track 7 or a song about seven lanterns, so both are looked for. */
-function namesOfFile(fileName: string): string[] {
-  return [fileStem(fileName), titleFromFileName(fileName)].map(plainName).filter(Boolean);
+function knownOf(sources: (Credit | null)[], names: string[]): Known {
+  const credits = sources.flatMap((source) => {
+    const title = source ? plainName(source.title) : "";
+    return title ? [{ title, artist: source?.artist ? plainArtist(source.artist) : null }] : [];
+  });
+  return { credits, names: names.map(plainName).filter(Boolean) };
 }
 
-function namesOf({ title, artist, youtube }: SongSummary): Set<string> {
+const creditIn = (details: FileDetails | null): Credit | null =>
+  details?.title ? { title: details.title, artist: details.artist } : null;
+
+function aboutSong({ title, artist, youtube, fileDetails }: SongSummary): Known {
   const names = [title, ...(youtube ? [youtube.title] : [])];
   if (artist) names.push(`${artist} ${title}`, `${title} ${artist}`);
-  return new Set(names.map(plainName).filter(Boolean));
+  const sources = [{ title, artist }, creditIn(fileDetails), youtube && readVideoName(youtube)];
+  return knownOf(sources, names);
+}
+
+function aboutNew(added: NewSong): Known {
+  if ("link" in added)
+    return knownOf(
+      [added.video && readVideoName(added.video)],
+      added.video ? [added.video.title] : [],
+    );
+  const credit = creditIn(added.details);
+  // `7_Lanterns.mp3` is track 7 or a song about seven lanterns, so both are looked for.
+  const names = [fileStem(added.fileName), titleFromFileName(added.fileName)];
+  if (credit)
+    names.push(credit.title, ...(credit.artist ? [`${credit.artist} ${credit.title}`] : []));
+  return knownOf([credit], names);
+}
+
+/** `null` when there is nothing to compare, because one of the two does not say who plays. */
+function sameCredit(a: Known, b: Known): boolean | null {
+  const pairs = a.credits
+    .filter(({ artist }) => artist)
+    .flatMap((x) => b.credits.filter(({ artist }) => artist).map((y) => [x, y] as const));
+  if (pairs.length === 0) return null;
+  return pairs.some(([x, y]) => x.title === y.title && x.artist === y.artist);
 }
 
 /** The songs somebody has that look like the new one. A guess to ask about, never a reason to refuse. */
 export function findDuplicates(songs: readonly SongSummary[], added: NewSong): Duplicate[] {
   const videoId = "link" in added ? extractVideoId(added.link) : null;
-  const fileNames = "link" in added ? [] : namesOfFile(added.fileName);
+  const file = "link" in added ? null : added;
+  const wanted = aboutNew(added);
+
   const sameAs = (song: SongSummary): SameAs | null => {
-    if ("link" in added) return videoId && song.youtube?.videoId === videoId ? "video" : null;
-    if (song.sourceBytes === added.bytes) return "file";
-    const names = namesOf(song);
-    return fileNames.some((name) => names.has(name)) ? "name" : null;
+    if (videoId && song.youtube?.videoId === videoId) return "video";
+    if (file && song.sourceBytes === file.bytes) return "file";
+    const isrc = file?.details?.isrc;
+    if (isrc && song.fileDetails?.isrc === isrc) return "recording";
+
+    const known = aboutSong(song);
+    const same = sameCredit(wanted, known);
+    if (same) {
+      const lengths = [file?.durationMs, song.durationMs] as const;
+      const [a, b] = lengths;
+      return a && b && Math.abs(a - b) > SAME_LENGTH_MS ? "version" : "song";
+    }
+    // Two artists can have a song of the same name.
+    if (same === false) return null;
+    return wanted.names.some((name) => known.names.includes(name)) ? "name" : null;
   };
-  const order: SameAs[] = ["video", "file", "name"];
   return songs
     .flatMap((song) => {
       const same = sameAs(song);
       return same ? [{ song, same }] : [];
     })
-    .toSorted((a, b) => order.indexOf(a.same) - order.indexOf(b.same));
+    .toSorted((a, b) => ORDER.indexOf(a.same) - ORDER.indexOf(b.same));
 }
