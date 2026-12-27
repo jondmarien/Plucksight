@@ -69,11 +69,17 @@ export interface Api {
   attachAudio(
     id: string,
     file: Blob,
-    options: UploadOptions & { promise?: Promised },
+    options: UploadOptions & {
+      promise?: Promised;
+      /** Works out the whole song from this recording, and not only its tracks. */
+      redo?: boolean;
+    },
   ): Promise<SongDetail>;
   patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
+  /** Works out a finished song from the start. Every change to its tab is lost. */
+  redo(id: string): Promise<SongDetail>;
   remove(id: string): Promise<void>;
   createInvite(): Promise<{ code: string; expiresAt: number }>;
   astra(): Promise<AstraStatus>;
@@ -165,14 +171,16 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       const body = await sendFile("POST", `/api/songs/upload?${query}`, file, options);
       return parse(CreatedSongSchema, body);
     },
-    async attachAudio(id, file, { promise, ...options }) {
-      const path = songPath(id, `/audio?${new URLSearchParams(promiseParam(promise))}`);
+    async attachAudio(id, file, { promise, redo, ...options }) {
+      const query = { ...promiseParam(promise), ...(redo ? { redo: "true" } : {}) };
+      const path = songPath(id, `/audio?${new URLSearchParams(query)}`);
       return parse(SongDetailSchema, await sendFile("PUT", path, file, options));
     },
     patchSong: (id, revision, edits) =>
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),
     rearrange: (id, body) => read(SongDetailSchema, "POST", songPath(id, "/rearrange"), body),
     retry: (id) => read(SongDetailSchema, "POST", songPath(id, "/retry")),
+    redo: (id) => read(SongDetailSchema, "POST", songPath(id, "/redo")),
     async remove(id) {
       await call("DELETE", songPath(id));
     },

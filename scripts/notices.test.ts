@@ -36,6 +36,14 @@ test("nothing that ships has a licence we have not looked at", () => {
   expect(others.map(({ name, licence }) => `${name}: ${licence}`)).toEqual([]);
 });
 
+test("every part of the project has the same version, because songs keep it", () => {
+  const versions = ["apps/web", "apps/api", "packages/schema", "packages/score", "e2e"].map(
+    (part) => (JSON.parse(read(join(ROOT, part, "package.json"))) as { version: string }).version,
+  );
+  const worker = /^version = "(.+)"$/m.exec(read(join(ROOT, "apps/worker/pyproject.toml")))?.[1];
+  expect(new Set([...versions, worker]).size).toBe(1);
+});
+
 test("every part of the project names the same licence", () => {
   const licence = "PolyForm-Noncommercial-1.0.0";
   for (const part of ["", "apps/web", "apps/api", "packages/schema", "packages/score", "e2e"])

@@ -59,6 +59,9 @@ export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const MinusIcon = icon(<path d="M5 12h14" />);
 export const UndoIcon = icon(<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9" />);
 export const RedoIcon = icon(<path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5" />);
+export const RedoSongIcon = icon(
+  <path d="M20 5v5h-5M4 19v-5h5M19.400 10A8 8 0 0 0 5.600 7.500M4.600 14a8 8 0 0 0 13.800 2.500" />,
+);
 export const TrashIcon = icon(<path d="M4 6.5h16M9 6V4h6v2M6.5 6.5 7.5 20h9l1-13.5" />);
 export const MicIcon = icon(
   <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />,

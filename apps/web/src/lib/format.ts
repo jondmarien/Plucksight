@@ -24,6 +24,10 @@ export function formatSigned(value: number): string {
   return value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`;
 }
 
+/** `26 Dec 2026`, the same everywhere. */
+export const formatDate = (at: number): string =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 /** A file name that is legal on Windows, macOS and Linux. */
 export function safeFileName(title: string): string {
   const cleaned = title

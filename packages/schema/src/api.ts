@@ -94,6 +94,10 @@ export const SongSummarySchema = z.object({
   durationMs: z.number().nullable(),
   error: z.object({ code: ErrorCodeSchema, message: z.string() }).nullable(),
   job: JobViewSchema.nullable(),
+  /** Version of Plucksight that worked out the tab. Null if it was not kept yet, up to 0.1.3. */
+  madeWith: z.string().nullable(),
+  /** Size of the last file that was sent for it. Null without one, and up to 0.1.3. */
+  sourceBytes: z.int().nullable(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });

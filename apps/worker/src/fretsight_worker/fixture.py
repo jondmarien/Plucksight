@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from fretsight_worker import __version__
 from fretsight_worker.band import render
 from fretsight_worker.contracts import SongAnalysis
 from fretsight_worker.job import Job, part_of
@@ -50,9 +51,9 @@ class FixturePipeline:
         job.publish(tracks, job.stage("finish"))
         if job.lease.kind == "separate":
             return None
-        return self._song.model_copy(
-            update={"title": job.lease.title, "artist": job.lease.artist}, deep=True
-        )
+        made_by = self._song.provenance.model_copy(update={"workerVersion": __version__})
+        names = {"title": job.lease.title, "artist": job.lease.artist}
+        return self._song.model_copy(update={**names, "provenance": made_by}, deep=True)
 
     def _record(self, folder: Path, report: Report) -> dict[str, Path]:
         paths = {}

@@ -11,8 +11,15 @@ import { Problem } from "../ui/screens.tsx";
 import { FileButton } from "./file-button.tsx";
 import { type Given, useUploadPromise } from "./promise-check.tsx";
 
+interface AttachAudioProps {
+  songId: string;
+  /** The tab is worked out again too. */
+  redo?: boolean;
+  children: ReactNode;
+}
+
 /** Adds a recording to a song that has none, or whose files have been cleaned up. */
-export function AttachAudio({ songId, children }: { songId: string; children: ReactNode }) {
+export function AttachAudio({ songId, redo = false, children }: AttachAudioProps) {
   const { data: config } = useQuery(configQuery);
   const attach = useAttachAudio(songId);
   const [sent, setSent] = useState(0);
@@ -53,7 +60,7 @@ export function AttachAudio({ songId, children }: { songId: string; children: Re
             setTooLarge(over);
             if (over) return;
             setSent(0);
-            attach.mutate({ file, ...given, onProgress: setSent });
+            attach.mutate({ file, ...given, redo, onProgress: setSent });
           }}
         />
       ) : null}

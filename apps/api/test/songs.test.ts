@@ -1,8 +1,16 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { RearrangeRequest, SongAnalysis } from "@fretsight/schema";
 import { ApiErrorSchema, SongDetailSchema } from "@fretsight/schema";
+import { eq } from "drizzle-orm";
 import * as schema from "../src/db/schema.ts";
-import { createHarness, demoSong, type Harness, readySong } from "./harness.ts";
+import {
+  type Client,
+  createHarness,
+  demoSong,
+  type Harness,
+  readySong,
+  VIDEO_ID,
+} from "./harness.ts";
 
 let harness: Harness;
 beforeEach(async () => {
@@ -373,6 +381,142 @@ test("retry runs a failed song again, and only a failed one", async () => {
   expect(await (await retry()).json()).toMatchObject({ status: "queued", error: null });
   await harness.worker.finishAnalysis();
   expect((await retry()).status).toBe(409);
+});
+
+describe("working out a song again", () => {
+  const redo = (owner: Client, id: string) => owner.send("POST", `/api/songs/${id}/redo`);
+  const madeBy = (workerVersion: string, title = "From the worker"): SongAnalysis => {
+    const analysis = demoSong();
+    return { ...analysis, title, provenance: { ...analysis.provenance, workerVersion } };
+  };
+
+  test("starts from the stored recording and replaces the tab, not the names", async () => {
+    const { owner, id } = await readySong(harness);
+    await owner.json("PATCH", `/api/songs/${id}`, { revision: 1, edits: [setTitle("Mine")] });
+    const before = await owner.song(id);
+    expect(before).toMatchObject({ madeWith: "0.1.0", sourceBytes: "source audio".length });
+
+    harness.advance(1000);
+    const response = await redo(owner, id);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ status: "queued", job: { kind: "analyze" } });
+
+    const lease = await harness.worker.lease();
+    expect(lease).toMatchObject({ kind: "analyze", source: { type: "file" }, title: "Mine" });
+    const source = await harness.worker.job(lease, "GET", "source");
+    expect(await source.text()).toBe("0123456789");
+    await harness.worker.track(lease, "original", "encoded once more");
+    await harness.worker.track(lease, "guitarless", "new track");
+    const { chords } = demoSong();
+    const analysis = { ...madeBy("9.9.9"), chords: chords.slice(0, 1) };
+    expect((await harness.worker.complete(lease, analysis)).status).toBe(204);
+
+    const after = await owner.song(id);
+    expect(after).toMatchObject({ status: "ready", title: "Mine", artist: "Someone", job: null });
+    expect(after).toMatchObject({ madeWith: "9.9.9", revision: before.revision + 1 });
+    expect(after.analysis).toMatchObject({ title: "Mine", chords: chords.slice(0, 1) });
+    // The recording is the one from before, and nothing else is left on the disk.
+    const original = (song: typeof after) => song.tracks.find((track) => track.kind === "original");
+    expect(original(after)).toEqual(original(before));
+    const stored = await owner.send("GET", `/api/songs/${id}/tracks/original`);
+    expect(await stored.text()).toBe("0123456789");
+    expect(after.tracks.map((track) => track.kind).toSorted()).toEqual(["guitarless", "original"]);
+    expect(await harness.mediaFiles()).toHaveLength(2);
+  });
+
+  test("gives the old tab back when it fails", async () => {
+    const { owner, id } = await readySong(harness);
+    const before = await owner.song(id);
+    await redo(owner, id);
+    const lease = await harness.worker.lease();
+    await harness.worker.track(lease, "original", "half done");
+    await harness.worker.fail(lease, "analysis_failed");
+    const after = await owner.song(id);
+    expect(after).toMatchObject({ status: "ready", error: { code: "analysis_failed" }, job: null });
+    expect(after).toMatchObject({ analysis: before.analysis, tracks: before.tracks });
+    expect(after.revision).toBe(before.revision);
+    expect(await harness.mediaFiles()).toHaveLength(2);
+  });
+
+  test("lets nobody change the tab that is about to go", async () => {
+    const { owner, id } = await readySong(harness);
+    await redo(owner, id);
+    const edit = { revision: 1, edits: [setTitle("Too late")] };
+    expect((await owner.json("PATCH", `/api/songs/${id}`, edit)).status).toBe(409);
+    expect((await redo(owner, id)).status).toBe(409);
+  });
+
+  test("waits for a tuning change, and is only for finished songs of one's own", async () => {
+    const { owner, id } = await readySong(harness);
+    await owner.json("POST", `/api/songs/${id}/rearrange`, { revision: 1, ...request });
+    expect((await redo(owner, id)).status).toBe(409);
+    const fresh = await owner.upload("New");
+    expect((await redo(owner, fresh.id)).status).toBe(409);
+    const stranger = await harness.client("stranger@example.com");
+    expect((await redo(stranger, id)).status).toBe(404);
+  });
+
+  test("needs the file again once the recording has expired", async () => {
+    await readySong(harness, "admin@example.com"); // The first account keeps its audio.
+    const { owner, id } = await readySong(harness, "member@example.com");
+    harness.advance(200 * 3_600_000);
+    await harness.sweep();
+    const refused = await redo(owner, id);
+    expect(refused.status).toBe(409);
+    expect(ApiErrorSchema.parse(await refused.json()).error.code).toBe("audio_expired");
+
+    const path = `/api/songs/${id}/audio?promise=1&redo=true`;
+    const sent = await owner.send("PUT", path, { body: "the file again" });
+    expect(await sent.json()).toMatchObject({ status: "queued", job: { kind: "analyze" } });
+    await harness.worker.finishAnalysis();
+    expect(await owner.song(id)).toMatchObject({ status: "ready", revision: 2 });
+  });
+
+  test("gets a YouTube song from there again, if this server may", async () => {
+    await readySong(harness, "admin@example.com");
+    const owner = await harness.client("member@example.com");
+    const url = `https://youtu.be/${VIDEO_ID}`;
+    const created = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
+    const { id } = (await created.json()) as { id: string };
+    await harness.worker.finishAnalysis();
+    harness.advance(200 * 3_600_000);
+    await harness.sweep();
+    expect((await redo(owner, id)).status).toBe(202);
+    expect(await harness.worker.lease()).toMatchObject({
+      kind: "analyze",
+      source: { type: "youtube", videoId: VIDEO_ID },
+    });
+  });
+
+  test("the recording does not expire while it is being used", async () => {
+    await readySong(harness, "admin@example.com");
+    const { owner, id } = await readySong(harness, "member@example.com");
+    await redo(owner, id);
+    harness.advance(200 * 3_600_000);
+    await harness.sweep();
+    expect((await owner.song(id)).tracks).toHaveLength(2);
+  });
+
+  test("loops that the new tab has no bars for go, the others stay", async () => {
+    const { owner, id } = await readySong(harness);
+    const last = demoSong().bars.length;
+    for (const [name, startBar, endBar] of [
+      ["Early", 0, 2],
+      ["Late", last - 1, last],
+    ] as const)
+      await owner.json("POST", `/api/songs/${id}/practice/loops`, { name, startBar, endBar });
+    await redo(owner, id);
+    harness.db
+      .update(schema.practiceLoop)
+      .set({ endBar: last + 1 })
+      .where(eq(schema.practiceLoop.name, "Late"))
+      .run();
+    await harness.worker.finishAnalysis();
+    const practice = (await (await owner.send("GET", `/api/songs/${id}/practice`)).json()) as {
+      loops: { name: string }[];
+    };
+    expect(practice.loops.map((loop) => loop.name)).toEqual(["Early"]);
+  });
 });
 
 test("deleting a song removes its rows and files", async () => {

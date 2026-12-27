@@ -4,11 +4,13 @@ import { FileButton } from "../library/file-button.tsx";
 import { FileIcon } from "../ui/icons.tsx";
 import { Progress } from "../ui/progress.tsx";
 import { Problem } from "../ui/screens.tsx";
+import { useDuplicateCheck } from "./duplicate-check.tsx";
 import type { NewSongProps } from "./from-youtube.tsx";
 import { useUpload } from "./use-upload.ts";
 
 export function FromFile({ config, promise, onCreated }: NewSongProps) {
   const upload = useUpload(config, onCreated);
+  const duplicates = useDuplicateCheck();
   const [over, setOver] = useState(false);
   const [name, setName] = useState("");
 
@@ -24,10 +26,14 @@ export function FromFile({ config, promise, onCreated }: NewSongProps) {
   }, []);
 
   const take = (file: File): void => {
-    const given = promise.use();
-    if (!given) return;
-    setName(file.name);
-    upload.send({ file, title: titleFromFileName(file.name), source: "upload", ...given });
+    if (!promise.isGiven()) return;
+    const title = titleFromFileName(file.name);
+    void duplicates.before({ title, bytes: file.size }, () => {
+      const given = promise.use();
+      if (!given) return;
+      setName(file.name);
+      upload.send({ file, title, source: "upload", ...given });
+    });
   };
 
   const minutes = config ? Math.round(config.maxDurationMs / 60_000) : null;
@@ -84,6 +90,7 @@ export function FromFile({ config, promise, onCreated }: NewSongProps) {
           </>
         )}
       </div>
+      {duplicates.dialog}
       {upload.problem ? <Problem testId="upload-error">{upload.problem}</Problem> : null}
     </section>
   );

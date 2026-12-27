@@ -41,6 +41,8 @@ export function songSummary(row: Omit<SongRow, "analysis">, jobs: JobRow[]): Son
     durationMs: row.durationMs,
     error: row.errorCode ? { code: row.errorCode, message: row.errorMessage ?? "" } : null,
     job: newest ? jobView(newest) : null,
+    madeWith: row.madeWith,
+    sourceBytes: row.sourceBytes,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

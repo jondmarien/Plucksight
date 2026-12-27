@@ -140,6 +140,10 @@ export const song = sqliteTable(
     /** The admin deleted the audio, so the owner is told so instead of that it expired. */
     audioRemoved: integer("audio_removed", { mode: "boolean" }).notNull().default(false),
     astra: text("astra", { mode: "json" }).$type<AstraRun>(),
+    /** Version of Plucksight that worked out the tab. Null for songs from before it was kept. */
+    madeWith: text("made_with"),
+    /** Size of the last file the user sent, to notice when they send it once more. */
+    sourceBytes: integer("source_bytes"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },

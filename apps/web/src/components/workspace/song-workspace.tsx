@@ -33,6 +33,7 @@ import { ExportDialog } from "./export-dialog.tsx";
 import { HelpDialog } from "./help-dialog.tsx";
 import { NowPanel } from "./now-panel.tsx";
 import { ProblemBanner } from "./problem-banner.tsx";
+import { RedoDialog } from "./redo-dialog.tsx";
 import { ScorePanel } from "./score-panel.tsx";
 import { ShapesDialog } from "./shapes-dialog.tsx";
 import { Transport } from "./transport.tsx";
@@ -271,7 +272,10 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
       {dialog === "export" ? <ExportDialog view={view} onClose={closeDialog} /> : null}
       {dialog === "help" ? <HelpDialog onClose={closeDialog} /> : null}
       {dialog === "shapes" ? <ShapesDialog onClose={closeDialog} /> : null}
-      {dialog === "details" ? <DetailsDialog onClose={closeDialog} /> : null}
+      {dialog === "details" ? (
+        <DetailsDialog onClose={closeDialog} onRedo={() => setDialog("redo")} />
+      ) : null}
+      {dialog === "redo" ? <RedoDialog onClose={closeDialog} /> : null}
     </WorkspaceProvider>
   );
 }

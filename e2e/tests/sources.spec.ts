@@ -80,7 +80,7 @@ test("no song is taken without the promise, and it is asked again for the next o
   const request = page.waitForRequest(/\/api\/songs\/upload/);
   await page
     .getByTestId("file-input")
-    .setInputFiles({ name: "Mine.wav", mimeType: "audio/wav", buffer: toneWav() });
+    .setInputFiles({ name: "Mine.wav", mimeType: "audio/wav", buffer: toneWav(3.25) });
   expect(new URL((await request).url()).searchParams.get("promise")).toBe("1");
   await page.waitForURL(/\/songs\//);
   expect(sent).toBe(1);
@@ -105,7 +105,7 @@ test("one promise is for one recording, also when that one did not work", async 
   await page.getByTestId("youtube-submit").click();
   await expect(page.getByText("YouTube does not have this video")).toBeVisible();
 
-  const file = { name: "Other.wav", mimeType: "audio/wav", buffer: toneWav() };
+  const file = { name: "Other.wav", mimeType: "audio/wav", buffer: toneWav(3.5) };
   await page.getByTestId("file-input").setInputFiles(file);
   await expect(page.getByRole("alert")).toContainText("Confirm this first");
   await expect(page).toHaveURL(/\/new/);
