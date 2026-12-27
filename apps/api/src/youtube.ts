@@ -51,15 +51,18 @@ export const cleanText = (text: string): string =>
     .toWellFormed()
     .trim();
 
-export async function readText(response: Response, maxBytes: number): Promise<string> {
+export const readText = async (response: Response, maxBytes: number): Promise<string> =>
+  (await readBytes(response, maxBytes)).toString("utf8");
+
+export async function readBytes(response: Response, maxBytes: number): Promise<Buffer> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const body: AsyncIterable<Uint8Array> | null = response.body;
-  if (!body) return "";
+  if (!body) return Buffer.alloc(0);
   for await (const chunk of body) {
     size += chunk.byteLength;
     if (size > maxBytes) throw new Error("Response too large");
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }

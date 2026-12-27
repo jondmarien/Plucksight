@@ -38,6 +38,7 @@ export interface HarnessOptions {
       | "openAiFetcher"
       | "endpointFetcher"
       | "leasePollMs"
+      | "lookupPause"
       | "uploadTimeouts"
       | "clientAddress"
     >

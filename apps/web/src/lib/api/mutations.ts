@@ -1,14 +1,16 @@
+import { possibleCredits } from "@fretsight/schema";
 import type {
   AstraStatus,
   Promised,
   RearrangeRequest,
   SongDetail,
+  SongName,
   UserChange,
   UserView,
 } from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReadFile, readFileDetails, smallCover } from "../file-details.ts";
-import { api } from "./client.ts";
+import { type Api, api } from "./client.ts";
 import {
   astraQuery,
   practiceQuery,
@@ -34,14 +36,76 @@ export async function saveCover(
   return jpeg ? api.saveCover(id, jpeg, jobId).catch(() => null) : null;
 }
 
+/**
+ * Fills in what a new file for a song does not say. It goes along with the file, so that it only counts
+ * once that has worked.
+ */
+export async function withLookUp(
+  read: ReadFile,
+  saved: Pick<SongDetail, "title" | "artist" | "cover">,
+  rename: boolean,
+  ask: Api["lookUpName"] = (name) => api.lookUpName(name),
+): Promise<ReadFile> {
+  const { details, durationMs } = read;
+  const name: SongName = {
+    title: (rename && details?.title) || saved.title,
+    artist: (rename && details?.artist) || saved.artist,
+  };
+  if (possibleCredits(name).length === 0) return read;
+  const { found } = await ask({ ...name, durationMs });
+  if (!found) return read;
+  return {
+    ...read,
+    details: {
+      title: rename ? found.title : (details?.title ?? found.title),
+      artist: rename ? found.artist : (details?.artist ?? found.artist),
+      // An album and a year belong together.
+      ...(details?.album
+        ? { album: details.album, year: details.year }
+        : { album: found.album, year: found.year }),
+      isrc: details?.isrc ?? null,
+    },
+    // A cover that is there stays.
+    picture:
+      found.cover && !saved.cover
+        ? new Blob([Uint8Array.from(atob(found.cover), (c) => c.charCodeAt(0))], {
+            type: "image/jpeg",
+          })
+        : null,
+  };
+}
+
 export function useAttachAudio(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({
       file,
+      lookUp,
+      artist,
+      stop,
       ...options
-    }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) => {
-      const read = await readFileDetails(file);
+    }: UploadOptions & {
+      file: Blob;
+      promise?: Promised;
+      redo?: boolean;
+      rename?: boolean;
+      lookUp?: boolean;
+      /** Who plays it, when the song does not say. Kept even if nothing is found. */
+      artist?: string | null;
+      stop?: AbortSignal;
+    }) => {
+      let read = await readFileDetails(file);
+      if (artist || (lookUp && !read.picture)) {
+        let saved = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
+        if (artist && !saved.artist) {
+          const edit = { type: "setMeta", title: saved.title, artist } as const;
+          saved = await api.patchSong(id, saved.revision, [edit]);
+          remember(client, saved);
+        }
+        if (lookUp && !read.picture) read = await withLookUp(read, saved, options.rename ?? false);
+      }
+      stop?.throwIfAborted();
+      options.onProgress?.(0);
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
       return (await saveCover(id, read, song.job?.id)) ?? song;
     },
@@ -57,12 +121,28 @@ export function useRetrySong(id: string) {
   });
 }
 
+interface RedoOptions {
+  /** What the song is called from now on. */
+  name?: SongName | null;
+  /** Asks MusicBrainz for what is missing. */
+  lookUp?: boolean;
+  /** The tab stays when this happens during the lookup. */
+  stop?: AbortSignal;
+}
+
 export function useRedoSong(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.redo(id),
+    mutationFn: async ({ name, lookUp, stop }: RedoOptions) => {
+      const { revision } = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
+      if (name) remember(client, await api.patchSong(id, revision, [{ type: "setMeta", ...name }]));
+      // Before the work starts, so that a busy MusicBrainz can be tried again or left out.
+      if (lookUp) await api.lookUp(id);
+      stop?.throwIfAborted();
+      return api.redo(id);
+    },
     onSuccess: (song) => remember(client, song),
-    // Refused because something else happened to the song. The newest one shows what.
+    // Something else happened to the song, or only its name has changed. The newest one shows what.
     onError: () => client.invalidateQueries({ queryKey: songKey(id) }),
   });
 }

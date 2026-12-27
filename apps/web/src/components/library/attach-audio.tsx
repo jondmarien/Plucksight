@@ -11,26 +11,47 @@ import { Problem } from "../ui/screens.tsx";
 import { FileButton } from "./file-button.tsx";
 import { type Given, useUploadPromise } from "./promise-check.tsx";
 
+export const LOOKING_UP =
+  "Looking it up. MusicBrainz is often busy, so this can take up to a minute.";
+
 interface AttachAudioProps {
   songId: string;
   /** The tab is worked out again too. */
   redo?: boolean;
+  /** With `redo`: the song takes its title and artist from the file. */
+  rename?: boolean;
+  /** Looks up what the song has no cover or artist for, before the file is sent. */
+  lookUp?: boolean;
+  /** Who plays it, for a song and a file that do not say. */
+  artist?: string | null;
+  /** Nothing is sent when this happens during the lookup. */
+  stop?: AbortSignal;
   children: ReactNode;
 }
 
 /** Adds a recording to a song that has none, or whose files have been cleaned up. */
-export function AttachAudio({ songId, redo = false, children }: AttachAudioProps) {
+export function AttachAudio({
+  songId,
+  redo = false,
+  rename = false,
+  lookUp = false,
+  artist = null,
+  stop,
+  children,
+}: AttachAudioProps) {
   const { data: config } = useQuery(configQuery);
   const attach = useAttachAudio(songId);
-  const [sent, setSent] = useState(0);
+  /** Null while nothing is being sent yet. */
+  const [sent, setSent] = useState<number | null>(0);
   const [tooLarge, setTooLarge] = useState(false);
   const [asking, setAsking] = useState(false);
 
+  if (attach.isPending && sent === null) return <p role="status">{LOOKING_UP}</p>;
   if (attach.isPending)
     return (
       <div className="grid w-full max-w-sm gap-1.5">
-        <p className="text-sm">Uploading, {Math.round(sent * 100)}%</p>
-        <Progress value={sent} label="Upload" />
+        <p className="text-sm">Uploading, {Math.round((sent ?? 0) * 100)}%</p>
+        <Progress value={sent ?? 0} label="Upload" />
       </div>
     );
 
@@ -59,8 +80,17 @@ export function AttachAudio({ songId, redo = false, children }: AttachAudioProps
             const over = config !== undefined && file.size > config.maxUploadBytes;
             setTooLarge(over);
             if (over) return;
-            setSent(0);
-            attach.mutate({ file, ...given, redo, onProgress: setSent });
+            setSent(lookUp ? null : 0);
+            attach.mutate({
+              file,
+              ...given,
+              redo,
+              rename,
+              lookUp,
+              artist,
+              ...(stop && { stop }),
+              onProgress: setSent,
+            });
           }}
         />
       ) : null}

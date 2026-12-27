@@ -4,6 +4,8 @@ import {
   type FileDetails,
   FileDetailsSchema,
   LyricsSchema,
+  LookedUpSchema,
+  LookUpSchema,
   PatchSongSchema,
   RearrangeSongSchema,
   SongDetailSchema,
@@ -29,6 +31,7 @@ import {
   noContent,
 } from "../router.ts";
 import type { RateLimiter } from "../security.ts";
+import { isJpeg, type SongLookup } from "../song-lookup.ts";
 import { cleanText, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
 import { requirePromise } from "./promises.ts";
 import type { SongService } from "./service.ts";
@@ -66,6 +69,8 @@ const UploadQuery = z.object({
 /** With `redo` the tab is worked out again too, and not only the tracks. */
 const AudioQuery = PromiseQuery.extend({
   redo: z.literal("true").optional(),
+  /** With `redo`: the song takes its title and artist from the file, once that has worked. */
+  rename: z.literal("true").optional(),
   ...DetailsQuery.shape,
 });
 const DEFAULT_TITLE = { upload: "Untitled song", recording: "Untitled recording" };
@@ -147,6 +152,20 @@ const retryRoute = createRoute({
   request: { params: IdParam },
   responses: { 200: songResponse, ...errors },
 });
+const lookUpRoute = createRoute({
+  method: "post",
+  path: "/{id}/look-up",
+  request: { params: IdParam },
+  responses: { 200: songResponse, ...errors },
+});
+/** For a file that is about to be sent for a song. Nothing is saved: it goes along with the file. */
+const lookUpNameRoute = createRoute({
+  method: "post",
+  path: "/look-up",
+  middleware: limitBody(JSON_LIMIT),
+  request: { body: jsonBody(LookUpSchema) },
+  responses: { 200: json(LookedUpSchema, "What was found, if anything."), ...errors },
+});
 const redoRoute = createRoute({
   method: "post",
   path: "/{id}/redo",
@@ -166,13 +185,25 @@ interface SongRoutesDeps {
   fetcher: FetchLike;
   youtubeLimiter: RateLimiter;
   lyricsLimiter: RateLimiter;
+  lookup: SongLookup;
+  lookupLimiter: RateLimiter;
   log: Logger;
   uploadTimeouts?: typeof DEFAULT_TIMEOUTS;
 }
 
 /** Expects the signed-in user in `c.var.user`. */
 export function songRoutes(deps: SongRoutesDeps) {
-  const { songs, store, config, fetcher, youtubeLimiter, lyricsLimiter, log } = deps;
+  const {
+    songs,
+    store,
+    config,
+    fetcher,
+    youtubeLimiter,
+    lyricsLimiter,
+    lookup,
+    lookupLimiter,
+    log,
+  } = deps;
   const uploads = new Map<string, number>();
 
   /** Stores the request body. `accept` gets the number of files this user is already sending. */
@@ -226,7 +257,7 @@ export function songRoutes(deps: SongRoutesDeps) {
     .openapi(videoRoute, async (c) => c.json(await lookUp(c, c.req.valid("json").url), 200))
     .openapi(coverRoute, async (c) => {
       const jpeg = Buffer.from(await c.req.arrayBuffer());
-      if (!(jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg[2] === 0xff))
+      if (!isJpeg(jpeg))
         throw new HttpError(400, "invalid_request", "The picture has to be a JPEG.");
       const { id } = c.req.valid("param");
       return c.json(songs.saveCover(c.var.user.id, id, jpeg, c.req.valid("query").job), 200);
@@ -241,9 +272,9 @@ export function songRoutes(deps: SongRoutesDeps) {
     })
     .openapi(audioRoute, async (c) => {
       const { id } = c.req.valid("param");
-      const { promise, redo, details } = c.req.valid("query");
+      const { promise, redo, rename, details } = c.req.valid("query");
       const promised = promiseFrom(Number(promise));
-      const options = { redo: redo === "true", details };
+      const options = { redo: redo === "true", renames: rename === "true", details };
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) =>
         songs.assertCanAttachAudio(userId, id, uploading, options),
@@ -260,6 +291,22 @@ export function songRoutes(deps: SongRoutesDeps) {
       return c.json(songs.rearrange(c.var.user.id, id, revision, request), 202);
     })
     .openapi(retryRoute, (c) => c.json(songs.retry(c.var.user.id, c.req.valid("param").id), 200))
+    .openapi(lookUpRoute, async (c) => {
+      // Covers belong to somebody, and a server for strangers has nobody's leave to show them.
+      if (config.publicServer) throw notFound();
+      const { id } = c.req.valid("param");
+      const userId = c.var.user.id;
+      const song = songs.get(userId, id);
+      lookupLimiter.take(userId);
+      const found = await lookup.find(song);
+      return c.json(found ? songs.saveFound(userId, id, song.revision, found) : song, 200);
+    })
+    .openapi(lookUpNameRoute, async (c) => {
+      if (config.publicServer) throw notFound();
+      lookupLimiter.take(c.var.user.id);
+      const found = await lookup.find(c.req.valid("json"));
+      return c.json({ found: found && { ...found, cover: found.cover?.toBase64() ?? null } }, 200);
+    })
     .openapi(redoRoute, (c) => c.json(songs.redo(c.var.user.id, c.req.valid("param").id), 202))
     .openapi(deleteRoute, async (c) => {
       await songs.delete(c.var.user.id, c.req.valid("param").id);

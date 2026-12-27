@@ -21,6 +21,7 @@ import { HttpError, notFound } from "../errors.ts";
 import { type JobService, writeCover, YTDLP_DISABLED } from "../jobs/service.ts";
 import { mediaExpiry } from "../media/expiry.ts";
 import type { MediaStore } from "../media/store.ts";
+import type { FoundSong } from "../song-lookup.ts";
 import { noteSongDeleted, recordPromise } from "./promises.ts";
 import { songDetail, songSummary } from "./view.ts";
 
@@ -133,7 +134,11 @@ export class SongService {
     id: string,
     file: string,
     promise: Promised | null,
-    { redo = false, details = null }: { redo?: boolean; details?: FileDetails | null } = {},
+    {
+      redo = false,
+      details = null,
+      renames = false,
+    }: { redo?: boolean; details?: FileDetails | null; renames?: boolean } = {},
   ): Promise<SongDetail> {
     const { db, store, jobs, now } = this.deps;
     const { detail, replaced } = await this.#keepingFile(file, () =>
@@ -155,7 +160,7 @@ export class SongService {
         // The tab there is comes back if the file turns out to be of no use, so its details wait.
         if (row.analysis && details)
           tx.update(job)
-            .set({ fileDetails: details })
+            .set({ fileDetails: details, renames: redo && renames })
             .where(and(eq(job.songId, id), eq(job.kind, kind)))
             .run();
         return {
@@ -283,6 +288,40 @@ export class SongService {
       }
       writeCover(tx, id, jpeg);
       this.#update(tx, id, { coverAt: this.deps.now() });
+      return this.#detail(tx, this.#owned(tx, ownerId, id));
+    });
+  }
+
+  /**
+   * Puts in what was found for a song as it was at `revision`. A cover that is there stays, and so do
+   * the album and the year.
+   */
+  saveFound(ownerId: string, id: string, revision: number, found: FoundSong): SongDetail {
+    return writeTransaction(this.deps.db, (tx) => {
+      const row = this.#owned(tx, ownerId, id);
+      if (this.#jobKinds(tx, id).length > 0)
+        throw conflict("This song is already being worked on.");
+      // Looking up takes a while, and somebody can have given it another name meanwhile.
+      if (row.revision !== revision) throw stale(row.revision);
+      const { title, artist, album, year } = found;
+      const renamed = title !== row.title || artist !== row.artist;
+      if (found.cover && row.coverAt === null) writeCover(tx, id, found.cover);
+      const file = row.fileDetails;
+      this.#update(tx, id, {
+        ...(renamed && { title, artist, revision: row.revision + 1 }),
+        ...(renamed &&
+          row.analysis && {
+            analysis: this.#applyEdits(row.analysis, [{ type: "setMeta", title, artist }]),
+          }),
+        ...(found.cover && row.coverAt === null && { coverAt: this.deps.now() }),
+        fileDetails: {
+          title: file?.title ?? title,
+          artist: file?.artist ?? artist,
+          // An album and a year belong together.
+          ...(file?.album ? { album: file.album, year: file.year } : { album, year }),
+          isrc: file?.isrc ?? null,
+        },
+      });
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });
   }

@@ -88,3 +88,48 @@ export function readVideoName({ title, channel }: Pick<YouTubeInfo, "title" | "c
   }
   return { title, artist: null };
 }
+
+export interface SongName {
+  title: string;
+  artist: string | null;
+}
+
+/** What a song is called by its file or its video. Null when they do not say, or say the same. */
+export function knownName(
+  song: SongName & {
+    fileDetails: { title: string | null; artist: string | null } | null;
+    youtube: Pick<YouTubeInfo, "title" | "channel"> | null;
+  },
+): SongName | null {
+  const { fileDetails: file, youtube } = song;
+  const video = youtube && readVideoName(youtube);
+  const fromVideo = video?.artist ? video : null;
+  const known =
+    file?.title || file?.artist
+      ? {
+          title: file.title ?? fromVideo?.title ?? song.title,
+          artist: file.artist ?? song.artist,
+        }
+      : fromVideo;
+  return known && (known.title !== song.title || known.artist !== song.artist) ? known : null;
+}
+
+/**
+ * Every way to read a name as a song and its artist, to look it up. Without an artist `A - B` can be
+ * meant either way round, and a name without a dash is too little to go by.
+ */
+export function possibleCredits({ title, artist }: SongName): { title: string; artist: string }[] {
+  if (artist) return [{ title: withoutExtras(title), artist }];
+  const name = withoutExtras(title);
+  const dashes = [...name.matchAll(DASH)];
+  const [first] = dashes;
+  const last = dashes.at(-1);
+  if (!first || !last) return [];
+  return [
+    { artist: name.slice(0, first.index), title: name.slice(first.index + first[0].length) },
+    { title: name.slice(0, last.index), artist: name.slice(last.index + last[0].length) },
+  ].filter((credit) => plainName(credit.title) && plainArtist(credit.artist));
+}
+
+/** The same letters, whatever the capitals, accents and signs between them. */
+export const sameLetters = (a: string, b: string): boolean => lettersOnly(a) === lettersOnly(b);

@@ -36,6 +36,7 @@ import {
 import { songRoutes } from "./songs/routes.ts";
 import { type ApplyEdits, SongService } from "./songs/service.ts";
 import { webRoutes } from "./web.ts";
+import { SongLookup } from "./song-lookup.ts";
 import type { FetchLike } from "./youtube.ts";
 
 const MINUTE = 60_000;
@@ -49,6 +50,8 @@ export interface AppDeps {
   applyEdits: ApplyEdits;
   /** Used only for YouTube's oEmbed endpoint and for lyrics. */
   fetcher?: FetchLike;
+  /** Between two questions to MusicBrainz. */
+  lookupPause?: (ms: number) => Promise<void>;
   /** Used only for OpenAI. Tests must replace it, because a real call costs money. */
   openAiFetcher?: FetchLike;
   /** Used only for the AI servers that people enter in their settings. */
@@ -174,6 +177,8 @@ export function createApp(deps: AppDeps) {
       fetcher,
       youtubeLimiter: new RateLimiter(20, MINUTE, now),
       lyricsLimiter: new RateLimiter(20, MINUTE, now),
+      lookup: new SongLookup(fetcher, log, deps.lookupPause),
+      lookupLimiter: new RateLimiter(10, MINUTE, now),
       log,
       ...(deps.uploadTimeouts ? { uploadTimeouts: deps.uploadTimeouts } : {}),
     }),

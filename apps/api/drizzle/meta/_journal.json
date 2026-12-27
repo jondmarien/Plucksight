@@ -85,6 +85,13 @@
       "when": 1798350874364,
       "tag": "0011_staged_details",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798355021619,
+      "tag": "0012_rename_on_redo",
+      "breakpoints": true
     }
   ]
 }

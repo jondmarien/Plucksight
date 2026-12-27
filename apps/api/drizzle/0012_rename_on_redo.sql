@@ -1,0 +1,1 @@
+ALTER TABLE `job` ADD `renames` integer DEFAULT false NOT NULL;
