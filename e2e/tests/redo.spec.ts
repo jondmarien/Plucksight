@@ -185,3 +185,18 @@ test("without its recording, a song takes what is found for the new file", async
   await page.goto("/");
   await expect(page.getByTestId("song-row").getByTestId("song-cover")).toBeVisible();
 });
+
+test("it says when the new tab comes without what Plucky did", async ({ songPage: page }) => {
+  await page.route(/\/api\/songs\/[^/]+$/, async (route) => {
+    const song = (await (await route.fetch()).json()) as object;
+    await route.fulfill({ json: { ...song, astra: { outcome: "used", costUsd: 0.1, tips: [] } } });
+  });
+  await page.reload();
+  await scoreReady(page);
+  await page.getByTestId("open-redo").click();
+  const loses = page.getByTestId("redo-loses-check");
+  await expect(loses).toContainText("Part A and Part B");
+  await expect(page.getByTestId("redo-version")).not.toContainText("much the same");
+  await loses.getByRole("link", { name: "set one up in Settings" }).click();
+  await expect(page).toHaveURL(/\/settings/);
+});

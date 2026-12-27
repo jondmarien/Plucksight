@@ -1,5 +1,6 @@
 import { knownName, possibleCredits } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useState } from "react";
 import { useRedoSong } from "../../lib/api/mutations.ts";
 import { astraQuery, configQuery } from "../../lib/api/queries.ts";
@@ -42,6 +43,11 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   // A file that is still to come may say who plays.
   const canLookUp = lacksDetails && (!hasAudio || !asksArtist || artist !== null);
   const lookUp = canLookUp && looksUp;
+  const checksNew =
+    astra?.source === "own"
+      ? astra.problem === null
+      : astra?.source === "endpoint" && astra.endpoint?.checkSongs === true;
+  const losesCheck = detail.astra?.outcome === "used" && astra !== undefined && !checksNew;
   const problem = unsaved
     ? "Your last edits are still being saved. Try again in a moment."
     : redo.error
@@ -57,7 +63,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p data-testid="redo-version">
           {detail.madeWith === VERSION
-            ? `This tab was already made with ${VERSION}, the version you have. A new one will be much the same.`
+            ? `This tab was already made with ${VERSION}, the version you have.${losesCheck ? "" : " A new one will be much the same."}`
             : `${madeWithText(detail.madeWith)}. You have ${VERSION} now.`}
         </p>
         <dl className="grid gap-2">
@@ -67,6 +73,17 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               Everything you changed in the tab: notes, chords, sections, key, tuning and capo. This
               cannot be undone.
             </dd>
+            {losesCheck ? (
+              <dd className="mt-2" data-testid="redo-loses-check">
+                <strong>And what Plucky did for this tab:</strong> it corrected chords and notes,
+                and gave the parts names like Verse and Chorus. It has no AI that checks new tabs
+                now, so the new parts will be called Part A and Part B. To keep such names,{" "}
+                <Link to="/settings" className="link">
+                  set one up in Settings
+                </Link>{" "}
+                first.
+              </dd>
+            ) : null}
           </div>
           <div>
             <dt className="font-semibold">What stays</dt>
