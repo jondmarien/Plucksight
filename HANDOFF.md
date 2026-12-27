@@ -33,6 +33,7 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 - The browser reads them before the upload (`lib/file-details.ts`, with `music-metadata`, MIT). It gives up after four seconds and never fails: a file without details is just as welcome. Do not use `mutagen` in the worker, it is GPL.
 - `song.file_details` is what the file said, and is not changed by edits. `title` and `artist` are what the user sees and changes. The check for songs that are there already compares both.
 - The cover is drawn again in the browser, 320 pixels at most, and the server takes only a JPEG up to 256 KB. It is in a table of its own, so it is in the backup and goes with the song. It does not expire with the audio.
+- When a song that has a tab gets a new file, its details and cover wait with the job (`job.file_details`, `staged_cover`), because the old tab comes back if that file is of no use.
 - Names are compared with `packages/schema/src/names.ts`. `readVideoName` only takes `A - B` apart when the channel is one of the two, because both ways round exist.
 - YouTube's oEmbed gives the title and the channel, and nothing else. More would need a key, or `yt-dlp`, which is off.
 

@@ -110,6 +110,12 @@ describe("songs that are there already", () => {
     expect(findDuplicates([renamed], tagged(swings))).toMatchObject([{ same: "song" }]);
   });
 
+  test("so is one whose file had a title and nothing else", () => {
+    const known = tags({ title: "Lantern Road" });
+    const renamed = song({ title: "Our song", fileDetails: known });
+    expect(findDuplicates([renamed], tagged(known))).toMatchObject([{ same: "name" }]);
+  });
+
   test("one code is one recording", () => {
     const isrc = "QZABC2400001";
     const known = song({ title: "Our song", fileDetails: tags({ isrc }) });

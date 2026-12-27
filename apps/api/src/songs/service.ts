@@ -16,9 +16,9 @@ import {
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { cover, job, song, stagedTrack, track } from "../db/schema.ts";
+import { cover, job, song, stagedCover, stagedTrack, track } from "../db/schema.ts";
 import { HttpError, notFound } from "../errors.ts";
-import { type JobService, YTDLP_DISABLED } from "../jobs/service.ts";
+import { type JobService, writeCover, YTDLP_DISABLED } from "../jobs/service.ts";
 import { mediaExpiry } from "../media/expiry.ts";
 import type { MediaStore } from "../media/store.ts";
 import { noteSongDeleted, recordPromise } from "./promises.ts";
@@ -144,9 +144,7 @@ export class SongService {
         this.#update(tx, id, {
           sourceFile: file,
           sourceBytes: store.size(file),
-          ...(details && { fileDetails: details }),
-          // Once there is a tab, its artist is there to be seen and changed, also if it is empty.
-          ...(details && !row.artist && !row.analysis && { artist: details.artist }),
+          ...(row.analysis ? {} : this.#fromNewFile(tx, row, details)),
           mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
           audioRemoved: false,
         });
@@ -154,6 +152,12 @@ export class SongService {
         if (promise)
           recordPromise(tx, { userId: ownerId, songId: id, title, version: promise, now: now() });
         this.#startJob(tx, row, kind);
+        // The tab there is comes back if the file turns out to be of no use, so its details wait.
+        if (row.analysis && details)
+          tx.update(job)
+            .set({ fileDetails: details })
+            .where(and(eq(job.songId, id), eq(job.kind, kind)))
+            .run();
         return {
           detail: this.#detail(tx, this.#owned(tx, ownerId, id)),
           replaced: row.sourceFile,
@@ -257,14 +261,27 @@ export class SongService {
     await store.remove(files);
   }
 
-  /** `jpeg` takes the place of the picture that the song has. */
-  saveCover(ownerId: string, id: string, jpeg: Buffer): SongDetail {
+  /**
+   * `jpeg` takes the place of the picture that the song has. With `jobId` it came with a new file for a
+   * song, and waits for that job when there is a tab that can come back.
+   */
+  saveCover(ownerId: string, id: string, jpeg: Buffer, jobId?: string): SongDetail {
     return writeTransaction(this.deps.db, (tx) => {
-      this.#owned(tx, ownerId, id);
-      tx.insert(cover)
-        .values({ songId: id, jpeg })
-        .onConflictDoUpdate({ target: cover.songId, set: { jpeg } })
-        .run();
+      const row = this.#owned(tx, ownerId, id);
+      if (jobId && row.analysis) {
+        const running = tx
+          .select({ id: job.id })
+          .from(job)
+          .where(and(eq(job.id, jobId), eq(job.songId, id)))
+          .get();
+        if (!running) throw conflict("That recording has been dealt with already.");
+        tx.insert(stagedCover)
+          .values({ jobId, jpeg })
+          .onConflictDoUpdate({ target: stagedCover.jobId, set: { jpeg } })
+          .run();
+        return this.#detail(tx, row);
+      }
+      writeCover(tx, id, jpeg);
       this.#update(tx, id, { coverAt: this.deps.now() });
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });
@@ -353,6 +370,17 @@ export class SongService {
   #jobKinds(tx: Tx, songId: string): JobKind[] {
     const rows = tx.select({ kind: job.kind }).from(job).where(eq(job.songId, songId)).all();
     return rows.map((row) => row.kind);
+  }
+
+  /** For a song without a tab: what the last file said, in place of what an earlier one did. */
+  #fromNewFile(tx: Tx, row: SongRow, details: FileDetails | null): Partial<SongRow> {
+    tx.delete(cover).where(eq(cover.songId, row.id)).run();
+    const wasFromFile = row.artist !== null && row.artist === row.fileDetails?.artist;
+    return {
+      fileDetails: details,
+      artist: wasFromFile || !row.artist ? (details?.artist ?? null) : row.artist,
+      coverAt: null,
+    };
   }
 
   /** What new audio leads to: a full analysis, or only new stems when the song already has one. */

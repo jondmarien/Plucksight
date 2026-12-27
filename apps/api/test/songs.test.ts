@@ -584,6 +584,51 @@ describe("what a file says about itself", () => {
     });
   });
 
+  test("of a new recording counts when its job succeeds, and not when it fails", async () => {
+    const { owner, id } = await readySong(harness);
+    const other = { ...details, album: "Winter" };
+    const path = `/api/songs/${id}/cover`;
+    const picture = async () => new Uint8Array(await (await owner.send("GET", path)).arrayBuffer());
+    const give = async (given: object, image: Uint8Array) => {
+      const query = new URLSearchParams({
+        promise: "1",
+        redo: "true",
+        details: JSON.stringify(given),
+      });
+      const answer = await owner.send("PUT", `/api/songs/${id}/audio?${query}`, { body: "audio" });
+      const { job } = SongDetailSchema.parse(await answer.json());
+      expect((await owner.send("PUT", `${path}?job=${job?.id}`, { body: image })).status).toBe(200);
+      return job?.id;
+    };
+
+    await give(details, jpeg);
+    expect(await owner.song(id)).toMatchObject({ fileDetails: null, cover: null });
+    await harness.worker.finishAnalysis();
+    expect(await owner.song(id)).toMatchObject({ fileDetails: details });
+    expect(await picture()).toEqual(jpeg);
+
+    const jobId = await give(other, new Uint8Array([...jpeg, 9]));
+    const lease = await harness.worker.lease();
+    await harness.worker.fail(lease, "unsupported_media");
+    expect(await owner.song(id)).toMatchObject({ status: "ready", fileDetails: details });
+    expect(await picture()).toEqual(jpeg);
+    expect(harness.db.select().from(schema.stagedCover).all()).toEqual([]);
+    expect((await owner.send("PUT", `${path}?job=${jobId}`, { body: jpeg })).status).toBe(409);
+  });
+
+  test("of a file that did not work gives way to the next one", async () => {
+    const owner = await harness.client("a@example.com");
+    const { id } = SongDetailSchema.parse(
+      await (await send(owner, JSON.stringify(details))).json(),
+    );
+    await owner.send("PUT", `/api/songs/${id}/cover`, { body: jpeg });
+    await harness.worker.fail(await harness.worker.lease(), "unsupported_media");
+    const next = { ...details, artist: "June" };
+    const query = new URLSearchParams({ promise: "1", details: JSON.stringify(next) });
+    await owner.send("PUT", `/api/songs/${id}/audio?${query}`, { body: "audio" });
+    expect(await owner.song(id)).toMatchObject({ artist: "June", fileDetails: next, cover: null });
+  });
+
   test("a cover is for its owner only, can be replaced, and goes with the song", async () => {
     const { owner, id } = await readySong(harness);
     const other = await harness.client("b@example.com");

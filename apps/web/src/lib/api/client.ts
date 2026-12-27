@@ -82,8 +82,8 @@ export interface Api {
       details?: FileDetails | null;
     },
   ): Promise<SongDetail>;
-  /** `jpeg` from `smallCover`. */
-  saveCover(id: string, jpeg: Blob): Promise<SongDetail>;
+  /** `jpeg` from `smallCover`. With `jobId` it belongs to the recording that this job works on. */
+  saveCover(id: string, jpeg: Blob, jobId?: string): Promise<SongDetail>;
   patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
@@ -198,8 +198,10 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       const path = songPath(id, `/audio?${new URLSearchParams(query)}`);
       return parse(SongDetailSchema, await sendFile("PUT", path, file, options));
     },
-    saveCover: async (id, jpeg) =>
-      parse(SongDetailSchema, await sendFile("PUT", songPath(id, "/cover"), jpeg, {})),
+    async saveCover(id, jpeg, jobId) {
+      const path = songPath(id, jobId ? `/cover?job=${encodeURIComponent(jobId)}` : "/cover");
+      return parse(SongDetailSchema, await sendFile("PUT", path, jpeg, {}));
+    },
     patchSong: (id, revision, edits) =>
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),
     rearrange: (id, body) => read(SongDetailSchema, "POST", songPath(id, "/rearrange"), body),

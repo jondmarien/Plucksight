@@ -57,6 +57,7 @@ const creditIn = (details: FileDetails | null): Credit | null =>
 function aboutSong({ title, artist, youtube, fileDetails }: SongSummary): Known {
   const names = [title, ...(youtube ? [youtube.title] : [])];
   if (artist) names.push(`${artist} ${title}`, `${title} ${artist}`);
+  if (fileDetails?.title) names.push(fileDetails.title);
   const sources = [{ title, artist }, creditIn(fileDetails), youtube && readVideoName(youtube)];
   return knownOf(sources, names);
 }

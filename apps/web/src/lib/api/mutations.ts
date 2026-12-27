@@ -28,9 +28,10 @@ function remember(client: QueryClient, song: SongDetail): void {
 export async function saveCover(
   id: string,
   { picture }: Pick<ReadFile, "picture">,
+  jobId?: string,
 ): Promise<SongDetail | null> {
   const jpeg = picture && (await smallCover(picture));
-  return jpeg ? api.saveCover(id, jpeg).catch(() => null) : null;
+  return jpeg ? api.saveCover(id, jpeg, jobId).catch(() => null) : null;
 }
 
 export function useAttachAudio(id: string) {
@@ -42,7 +43,7 @@ export function useAttachAudio(id: string) {
     }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) => {
       const read = await readFileDetails(file);
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
-      return (await saveCover(id, read)) ?? song;
+      return (await saveCover(id, read, song.job?.id)) ?? song;
     },
     onSuccess: (song) => remember(client, song),
   });

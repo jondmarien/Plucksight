@@ -67,6 +67,29 @@ describe("song and artist from a video", () => {
       "The Porch Swings",
     ]);
   });
+  test("a dash in the name of the song stays there", () => {
+    expect(read("Lantern Road - Live - June", "June")).toEqual(["Lantern Road - Live", "June"]);
+    expect(read("June - Lantern Road \u2013 Live", "June")).toEqual([
+      "Lantern Road \u2013 Live",
+      "June",
+    ]);
+    // Either could be the artist.
+    expect(read("June - Lantern Road - June", "June")).toEqual([
+      "June - Lantern Road - June",
+      null,
+    ]);
+    expect(read("June - June", "June")).toEqual(["June", "June"]);
+  });
+  test("the whole name of a channel counts, also when it ends like many others", () => {
+    expect(read("The Porch Band - Lantern Road", "The Porch Band")).toEqual([
+      "Lantern Road",
+      "The Porch Band",
+    ]);
+    expect(read("June - It's Official (Official Video)", "June")).toEqual([
+      "It's Official",
+      "June",
+    ]);
+  });
   test("are left alone on any other channel", () => {
     for (const [title, channel] of [
       ["The Porch Swings - Lantern Road", "Somebody"],

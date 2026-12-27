@@ -10,7 +10,7 @@ const GUESTS = /^(?:feat|ft|featuring)\b/i;
 const AT_THE_END =
   /(?<=\S)\s+(?:official(?: music| lyrics?)?(?: video| audio| visuali[sz]er)|(?:music|lyrics?) video|hd|hq|4k|(?:feat|ft)\.? .+|featuring .+)$/i;
 const TRACK_NUMBER = /^\s*(?:\d{1,3}\s*[-._)]|0\d\s)\s*/;
-const DASH = /\s+[-\u2013\u2014]\s+/;
+const DASH = /\s+[-\u2013\u2014]\s+/g;
 
 /** `My Song (Official Video) [HD]` without what is not its name. The name itself stays as it is. */
 export function withoutExtras(name: string): string {
@@ -53,8 +53,11 @@ export function plainArtist(artist: string): string {
 /** YouTube makes these channels itself, one for each artist, and one for all compilations. */
 const TOPIC = /^(?!Various Artists )(.+) - Topic$/;
 const squeezed = (name: string): string => plainArtist(name).replaceAll(" ", "");
-const channelName = (channel: string): string =>
-  squeezed(channel.replace(/\s*(?:vevo|official|music|band|tv)\s*$/i, ""));
+/** The channel of an artist has their name, or that with something behind it: `PorchSwingsVEVO`. */
+const ownersOf = (channel: string): string[] =>
+  [channel, channel.replace(/\s*(?:vevo|official|music|band|tv)\s*$/i, "")]
+    .map(squeezed)
+    .filter(Boolean);
 
 /**
  * Song and artist, out of the name of a video. `A - B` can be meant either way round, and any channel
@@ -66,13 +69,22 @@ export function readVideoName({ title, channel }: Pick<YouTubeInfo, "title" | "c
 } {
   const topic = TOPIC.exec(channel)?.[1];
   if (topic) return { title, artist: topic };
-  const [left, ...rest] = title.split(DASH);
-  const right = rest.join(" - ");
-  const owner = channelName(channel);
-  if (left && right && owner) {
-    if (squeezed(left) === owner) return { title: withoutExtras(right), artist: left.trim() };
-    const last = withoutExtras(right);
-    if (squeezed(last) === owner) return { title: withoutExtras(left), artist: last };
+  const name = withoutExtras(title);
+  const dashes = [...name.matchAll(DASH)];
+  const [first] = dashes;
+  const last = dashes.at(-1);
+  if (first && last) {
+    const owners = ownersOf(channel);
+    const front = {
+      artist: name.slice(0, first.index),
+      title: name.slice(first.index + first[0].length),
+    };
+    const back = {
+      artist: name.slice(last.index + last[0].length),
+      title: name.slice(0, last.index),
+    };
+    const [read, other] = [front, back].filter(({ artist }) => owners.includes(squeezed(artist)));
+    if (read && (!other || first === last)) return read;
   }
   return { title, artist: null };
 }

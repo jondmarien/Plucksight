@@ -112,7 +112,7 @@ const coverRoute = createRoute({
   method: "put",
   path: "/{id}/cover",
   middleware: limitBody(COVER_LIMIT),
-  request: { params: IdParam },
+  request: { params: IdParam, query: z.object({ job: z.string().max(64).optional() }) },
   responses: { 200: songResponse, ...errors },
 });
 const uploadRoute = createRoute({
@@ -228,7 +228,8 @@ export function songRoutes(deps: SongRoutesDeps) {
       const jpeg = Buffer.from(await c.req.arrayBuffer());
       if (!(jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg[2] === 0xff))
         throw new HttpError(400, "invalid_request", "The picture has to be a JPEG.");
-      return c.json(songs.saveCover(c.var.user.id, c.req.valid("param").id, jpeg), 200);
+      const { id } = c.req.valid("param");
+      return c.json(songs.saveCover(c.var.user.id, id, jpeg, c.req.valid("query").job), 200);
     })
     .openapi(uploadRoute, async (c) => {
       const { title, source, promise, details } = c.req.valid("query");

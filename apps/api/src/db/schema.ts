@@ -202,6 +202,8 @@ export const job = sqliteTable(
     /** What Astra said and what it was asked, so that a retry does not pay for the same answer. */
     interpretation: text("interpretation", { mode: "json" }).$type<Interpretation>(),
     evidenceHash: text("evidence_hash"),
+    /** What the new file of a song that has a tab says. It becomes the song's when the job succeeds. */
+    fileDetails: text("file_details", { mode: "json" }).$type<FileDetails>(),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
@@ -224,6 +226,14 @@ export const stagedTrack = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.jobId, table.kind] })],
 );
+
+/** The picture of that new file, published together with its tracks. */
+export const stagedCover = sqliteTable("staged_cover", {
+  jobId: text("job_id")
+    .primaryKey()
+    .references(() => job.id, { onDelete: "cascade" }),
+  jpeg: blob("jpeg", { mode: "buffer" }).notNull(),
+});
 
 /** Not used since public links were removed on 2026-12-26. The next migration can drop it. */
 export const share = sqliteTable("share", {
