@@ -36,8 +36,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Which version?
-      description: Open a song, then "About this song". Or the release you installed. For the demo, leave it empty.
+      label: Which version do you have now?
+      description: The release you installed. The app says it too when you press "Work it out again" on a song, before it starts anything. For the demo, leave it empty.
       placeholder: 0.1.4
   - type: input
     id: system
