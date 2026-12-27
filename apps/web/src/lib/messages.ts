@@ -18,6 +18,8 @@ const FAILURES: Record<FailureCode, string> = {
   youtube_unavailable: "YouTube does not have this video, or it is private.",
   youtube_blocked: "YouTube refused to hand over the audio.",
   lyrics_unavailable: "The lyrics could not be loaded right now.",
+  lookup_unavailable:
+    "MusicBrainz did not answer, because it is often busy. Try again, or go on without it.",
   ytdlp_disabled: "This server does not download from YouTube.",
   too_long: "That recording is too long.",
   no_audio: "There is no sound in that file.",

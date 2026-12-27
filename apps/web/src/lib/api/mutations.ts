@@ -3,6 +3,7 @@ import type {
   Promised,
   RearrangeRequest,
   SongDetail,
+  SongName,
   UserChange,
   UserView,
 } from "@fretsight/schema";
@@ -39,9 +40,17 @@ export function useAttachAudio(id: string) {
   return useMutation({
     mutationFn: async ({
       file,
+      lookUp,
       ...options
-    }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) => {
+    }: UploadOptions & {
+      file: Blob;
+      promise?: Promised;
+      redo?: boolean;
+      rename?: boolean;
+      lookUp?: boolean;
+    }) => {
       const read = await readFileDetails(file);
+      if (lookUp && !read.picture) await api.lookUp(id);
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
       return (await saveCover(id, read, song.job?.id)) ?? song;
     },
@@ -57,12 +66,25 @@ export function useRetrySong(id: string) {
   });
 }
 
+interface RedoOptions {
+  /** What the song is called from now on. */
+  name?: SongName | null;
+  /** Asks MusicBrainz for what is missing. */
+  lookUp?: boolean;
+}
+
 export function useRedoSong(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.redo(id),
+    mutationFn: async ({ name, lookUp }: RedoOptions) => {
+      const { revision } = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
+      if (name) remember(client, await api.patchSong(id, revision, [{ type: "setMeta", ...name }]));
+      // Before the work starts, so that a busy MusicBrainz can be tried again or left out.
+      if (lookUp) await api.lookUp(id);
+      return api.redo(id);
+    },
     onSuccess: (song) => remember(client, song),
-    // Refused because something else happened to the song. The newest one shows what.
+    // Something else happened to the song, or only its name has changed. The newest one shows what.
     onError: () => client.invalidateQueries({ queryKey: songKey(id) }),
   });
 }

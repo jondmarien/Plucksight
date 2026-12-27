@@ -79,6 +79,8 @@ export interface Api {
       promise?: Promised;
       /** Works out the whole song from this recording, and not only its tracks. */
       redo?: boolean;
+      /** The song takes its title and artist from the file. */
+      rename?: boolean;
       details?: FileDetails | null;
     },
   ): Promise<SongDetail>;
@@ -87,6 +89,8 @@ export interface Api {
   patchSong(id: string, revision: number, edits: Edit[]): Promise<SongDetail>;
   rearrange(id: string, request: RearrangeRequest & { revision: number }): Promise<SongDetail>;
   retry(id: string): Promise<SongDetail>;
+  /** Asks MusicBrainz for the cover, the album and the right spelling of the names. */
+  lookUp(id: string): Promise<SongDetail>;
   /** Works out a finished song from the start. Every change to its tab is lost. */
   redo(id: string): Promise<SongDetail>;
   remove(id: string): Promise<void>;
@@ -189,10 +193,11 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       const body = await sendFile("POST", `/api/songs/upload?${query}`, file, options);
       return parse(CreatedSongSchema, body);
     },
-    async attachAudio(id, file, { promise, redo, details, ...options }) {
+    async attachAudio(id, file, { promise, redo, rename, details, ...options }) {
       const query = {
         ...promiseParam(promise),
         ...(redo ? { redo: "true" } : {}),
+        ...(rename ? { rename: "true" } : {}),
         ...detailsParam(details),
       };
       const path = songPath(id, `/audio?${new URLSearchParams(query)}`);
@@ -206,6 +211,7 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),
     rearrange: (id, body) => read(SongDetailSchema, "POST", songPath(id, "/rearrange"), body),
     retry: (id) => read(SongDetailSchema, "POST", songPath(id, "/retry")),
+    lookUp: (id) => read(SongDetailSchema, "POST", songPath(id, "/look-up")),
     redo: (id) => read(SongDetailSchema, "POST", songPath(id, "/redo")),
     async remove(id) {
       await call("DELETE", songPath(id));

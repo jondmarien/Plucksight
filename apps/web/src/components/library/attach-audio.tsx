@@ -15,11 +15,21 @@ interface AttachAudioProps {
   songId: string;
   /** The tab is worked out again too. */
   redo?: boolean;
+  /** With `redo`: the song takes its title and artist from the file. */
+  rename?: boolean;
+  /** Looks up what the song has no cover or artist for, before the file is sent. */
+  lookUp?: boolean;
   children: ReactNode;
 }
 
 /** Adds a recording to a song that has none, or whose files have been cleaned up. */
-export function AttachAudio({ songId, redo = false, children }: AttachAudioProps) {
+export function AttachAudio({
+  songId,
+  redo = false,
+  rename = false,
+  lookUp = false,
+  children,
+}: AttachAudioProps) {
   const { data: config } = useQuery(configQuery);
   const attach = useAttachAudio(songId);
   const [sent, setSent] = useState(0);
@@ -60,7 +70,7 @@ export function AttachAudio({ songId, redo = false, children }: AttachAudioProps
             setTooLarge(over);
             if (over) return;
             setSent(0);
-            attach.mutate({ file, ...given, redo, onProgress: setSent });
+            attach.mutate({ file, ...given, redo, rename, lookUp, onProgress: setSent });
           }}
         />
       ) : null}

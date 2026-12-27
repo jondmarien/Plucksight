@@ -505,12 +505,15 @@ export class JobService {
     const picture = tx.select().from(stagedCover).where(eq(stagedCover.jobId, current.id)).get();
     tx.delete(job).where(eq(job.id, current.id)).run();
     if (picture) writeCover(tx, target.id, picture.jpeg);
-    const artist = target.artist ?? analysis?.artist ?? null;
+    const named = current.renames ? current.fileDetails : null;
+    const title = named?.title ?? target.title;
+    const artist = named?.artist ?? target.artist ?? analysis?.artist ?? null;
     // An error stays: it was cleared when this job was queued, so it is from another job since then.
     this.#touchSong(tx, target.id, {
       status: "ready",
       ...(analysis && {
-        analysis: { ...analysis, title: target.title, artist },
+        analysis: { ...analysis, title, artist },
+        title,
         hiddenNotes: this.#hiddenAfter(current, target, analysis),
         artist,
         durationMs: analysis.durationMs,

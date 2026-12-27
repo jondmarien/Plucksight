@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { plainArtist, plainName, readVideoName, withoutExtras } from "../src/index.ts";
+import {
+  knownName,
+  plainArtist,
+  plainName,
+  possibleCredits,
+  readVideoName,
+  withoutExtras,
+} from "../src/index.ts";
 
 describe("the plain name of a song", () => {
   test("leaves out what says nothing about which song it is", () => {
@@ -99,4 +106,30 @@ describe("song and artist from a video", () => {
     ] as const)
       expect(read(title, channel)).toEqual([title, null]);
   });
+});
+
+test("what a song is called by its file comes before its video, and only if it is news", () => {
+  const song = { title: "Our song", artist: null, fileDetails: null, youtube: null };
+  const youtube = { title: "June - Lantern Road (Official Video)", channel: "June" };
+  const fileDetails = { title: "Lantern Road", artist: "The Porch Swings" };
+  expect(knownName(song)).toBeNull();
+  expect(knownName({ ...song, youtube })).toEqual({ title: "Lantern Road", artist: "June" });
+  expect(knownName({ ...song, youtube, fileDetails })).toEqual(fileDetails);
+  expect(knownName({ ...song, ...fileDetails, fileDetails })).toBeNull();
+  expect(knownName({ ...song, youtube: { ...youtube, channel: "Somebody" } })).toBeNull();
+  // A file without an artist does not take away the one that is there.
+  expect(
+    knownName({ ...song, artist: "June", fileDetails: { title: "Lantern Road", artist: null } }),
+  ).toEqual({ title: "Lantern Road", artist: "June" });
+});
+
+test("a name is only looked up with somebody who plays it", () => {
+  expect(possibleCredits({ title: "Lantern Road (Lyrics)", artist: "June" })).toEqual([
+    { title: "Lantern Road", artist: "June" },
+  ]);
+  expect(possibleCredits({ title: "June - Lantern Road", artist: null })).toEqual([
+    { title: "Lantern Road", artist: "June" },
+    { title: "June", artist: "Lantern Road" },
+  ]);
+  expect(possibleCredits({ title: "Lantern Road", artist: null })).toEqual([]);
 });

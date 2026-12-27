@@ -60,4 +60,14 @@ test("a file brings its title, artist, album and cover, and is known by them", a
   await expect(dialog).toContainText("Same song and artist");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("youtube-submit")).toBeEnabled();
+
+  // It can get back the name it came with. There is nothing to look up: it has a cover and an artist.
+  await page.goto(first);
+  await page.getByTestId("open-redo").click();
+  const redo = page.getByTestId("redo-dialog");
+  await expect(redo).toContainText("Call it Lantern Road by The Porch Swings feat. June");
+  await expect(page.getByTestId("redo-look-up")).toHaveCount(0);
+  await page.getByTestId("confirm-redo").click();
+  await scoreReady(page);
+  await expect(page.getByTestId("song-title")).toHaveText("Lantern Road");
 });

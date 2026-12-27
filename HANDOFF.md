@@ -35,6 +35,8 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 - The cover is drawn again in the browser, 320 pixels at most, and the server takes only a JPEG up to 256 KB. It is in a table of its own, so it is in the backup and goes with the song. It does not expire with the audio.
 - When a song that has a tab gets a new file, its details and cover wait with the job (`job.file_details`, `staged_cover`), because the old tab comes back if that file is of no use.
 - Names are compared with `packages/schema/src/names.ts`. `readVideoName` only takes `A - B` apart when the channel is one of the two, because both ways round exist.
+- **"Work it out again" can also look a song up** (`apps/api/src/song-lookup.ts`, `POST /api/songs/{id}/look-up`), asked for by Jon on 2026-12-27, because the worker strips all tags and the original file is not kept. It asks MusicBrainz, one request a second for the whole server, and the Cover Art Archive, whose pictures may only come from `archive.org`. It only takes the same title by the same artist. It runs before the job, so that a busy MusicBrainz can be tried again. Not on a public server. **MusicBrainz wants a contact in the `User-Agent`** and ours has none yet: Jon decides what goes there.
+- The dialog offers a name only when the file or the video knows another one (`knownName`). With a new file it is taken when the job succeeds (`job.renames`).
 - YouTube's oEmbed gives the title and the channel, and nothing else. More would need a key, or `yt-dlp`, which is off.
 
 Triplets and techniques both change the coach, so expect conflicts there.

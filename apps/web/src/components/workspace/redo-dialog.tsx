@@ -1,5 +1,6 @@
+import { knownName, possibleCredits } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useRedoSong } from "../../lib/api/mutations.ts";
 import { astraQuery, configQuery } from "../../lib/api/queries.ts";
 import { failureMessage } from "../../lib/messages.ts";
@@ -16,8 +17,18 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   const { data: astra } = useQuery(astraQuery);
   const redo = useRedoSong(detail.id);
   const [unsaved, setUnsaved] = useState(false);
+  const [takesName, setTakesName] = useState(true);
+  const [looksUp, setLooksUp] = useState(true);
   const canFetch = detail.youtube !== null && config?.ytdlpEnabled === true;
   const hasAudio = detail.tracks.some(({ kind }) => kind === "original") || canFetch;
+
+  const known = hasAudio ? knownName(detail) : null;
+  const name = takesName ? known : null;
+  // Without an artist there is too little to go by, and a public server has no covers.
+  const lacksDetails =
+    config?.publicServer === false && (detail.cover === null || (name ?? detail).artist === null);
+  const canLookUp = lacksDetails && possibleCredits(name ?? detail).length > 0;
+  const lookUp = canLookUp && looksUp;
   const problem = unsaved
     ? "Your last edits are still being saved. Try again in a moment."
     : redo.error
@@ -47,11 +58,46 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
           <div>
             <dt className="font-semibold">What stays</dt>
             <dd>
-              Title, artist, the recording and your practice time. Saved loops stay at the same bar
-              numbers, and one that ends after the new tab does is hidden.
+              The recording and your practice time. Saved loops stay at the same bar numbers, and
+              one that ends after the new tab does is hidden.
             </dd>
           </div>
         </dl>
+        {known ? (
+          <Choice
+            label={
+              <>
+                Call it <strong>{known.title}</strong>
+                {known.artist ? ` by ${known.artist}` : ""}
+              </>
+            }
+            note={`${detail.fileDetails?.title ? "That is what the file says." : "That is what the video says."} Otherwise the title and artist stay as they are.`}
+            checked={takesName}
+            onChange={setTakesName}
+            testId="redo-name"
+          />
+        ) : hasAudio ? null : (
+          <Choice
+            label="Take the title and artist from the file"
+            note="If the file has them, and once the new tab is there."
+            checked={takesName}
+            onChange={setTakesName}
+            testId="redo-name"
+          />
+        )}
+        {canLookUp ? (
+          <Choice
+            label={detail.cover ? "Look up the artist and album" : "Look up the cover and album"}
+            note="Asks MusicBrainz and the Cover Art Archive, which get the title and the artist. It also corrects how these are written."
+            checked={looksUp}
+            onChange={setLooksUp}
+            testId="redo-look-up"
+          />
+        ) : lacksDetails ? (
+          <p className="text-sm text-soft" data-testid="redo-no-look-up">
+            To have the cover looked up, first fill in the artist in “About this song”.
+          </p>
+        ) : null}
         {astra?.source === "own" ? (
           <p data-testid="redo-cost">
             Plucky checks the new tab, and OpenAI charges your key for that like for a new song.
@@ -79,19 +125,47 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               disabled={redo.isPending}
               onClick={() => {
                 setUnsaved(queue.hasUnsaved);
-                if (!queue.hasUnsaved) redo.mutate();
+                if (!queue.hasUnsaved) redo.mutate({ name, lookUp });
               }}
               data-testid="confirm-redo"
             >
-              Work it out again
+              {redo.isPending && lookUp ? "Looking it up…" : "Work it out again"}
             </button>
           ) : (
-            <AttachAudio songId={detail.id} redo>
+            <AttachAudio songId={detail.id} redo rename={takesName} lookUp={lookUp}>
               Add the file
             </AttachAudio>
           )}
         </div>
       </div>
     </Dialog>
+  );
+}
+
+interface ChoiceProps {
+  label: ReactNode;
+  note: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  testId: string;
+}
+
+function Choice({ label, note, checked, onChange, testId }: ChoiceProps) {
+  const id = useId();
+  return (
+    <div className="promise">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        aria-describedby={`${id}-note`}
+        onChange={(event) => onChange(event.target.checked)}
+        data-testid={testId}
+      />
+      <label htmlFor={id}>{label}</label>
+      <p id={`${id}-note`} className="text-sm text-soft">
+        {note}
+      </p>
+    </div>
   );
 }

@@ -616,6 +616,32 @@ describe("what a file says about itself", () => {
     expect((await owner.send("PUT", `${path}?job=${jobId}`, { body: jpeg })).status).toBe(409);
   });
 
+  test("names the song after a new recording, when that is asked for and has worked", async () => {
+    const { owner, id } = await readySong(harness);
+    const before = await owner.song(id);
+    const give = (extra: object) =>
+      owner.send(
+        "PUT",
+        `/api/songs/${id}/audio?${new URLSearchParams({ promise: "1", redo: "true", details: JSON.stringify(details), ...extra })}`,
+        { body: "audio" },
+      );
+    await give({});
+    await harness.worker.finishAnalysis();
+    expect(await owner.song(id)).toMatchObject({ title: before.title, artist: before.artist });
+
+    await give({ rename: "true" });
+    await harness.worker.fail(await harness.worker.lease(), "unsupported_media");
+    expect(await owner.song(id)).toMatchObject({ title: before.title });
+
+    await give({ rename: "true" });
+    await harness.worker.finishAnalysis();
+    expect(await owner.song(id)).toMatchObject({
+      title: details.title,
+      artist: details.artist,
+      analysis: { title: details.title, artist: details.artist },
+    });
+  });
+
   test("of a file that did not work gives way to the next one", async () => {
     const owner = await harness.client("a@example.com");
     const { id } = SongDetailSchema.parse(

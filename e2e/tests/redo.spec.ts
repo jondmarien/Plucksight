@@ -10,18 +10,33 @@ test("a song can be worked out again, and loses the changes to its tab", async (
   await facts.click();
   await expect(page.getByTestId("made-with")).toHaveText(`Made with ${version}`);
   await page.getByTestId("details-title").fill("My own title");
+  await page.getByTestId("details-artist").fill("June");
   await page.getByTestId("details-key").selectOption("F# minor");
   await saved(page, () => page.getByTestId("details-save").click());
   await expect(facts).toContainText("F# minor");
 
+  // Nothing is sent to MusicBrainz from here. It is busy, which happens often.
+  let asked = 0;
+  await page.route(/\/look-up$/, (route) => {
+    asked++;
+    return route.fulfill({
+      status: 502,
+      json: { error: { code: "lookup_unavailable", message: "busy" } },
+    });
+  });
   await page.getByTestId("open-redo").click();
   await expect(page.getByTestId("redo-version")).toContainText(version);
+  await expect(page.getByTestId("redo-name")).toHaveCount(0);
+  await page.getByTestId("confirm-redo").click();
+  await expect(page.getByTestId("redo-dialog").getByRole("alert")).toContainText("often busy");
+  await page.getByTestId("redo-look-up").uncheck();
   await page.getByTestId("confirm-redo").click();
   await expect(page.getByTestId("song-status")).toContainText("the old one is kept");
   await scoreReady(page);
   await expect(facts).toContainText("A major");
   await expect(page.getByTestId("song-title")).toHaveText("My own title");
   await expect(page.getByTestId("play")).toBeEnabled();
+  expect(asked).toBe(1);
 });
 
 test("on a phone it is in what there is to know about the song", async ({ songPage: page }) => {
@@ -29,6 +44,7 @@ test("on a phone it is in what there is to know about the song", async ({ songPa
   await expect(page.getByTestId("open-redo")).toBeHidden();
   await page.getByTestId("open-about").click();
   await page.getByTestId("details-redo").click();
+  await expect(page.getByTestId("redo-no-look-up")).toContainText("fill in the artist");
   await page.getByRole("button", { name: "Keep this tab" }).click();
   await expect(page.getByTestId("redo-dialog")).toHaveCount(0);
   await expect(page.getByTestId("score-sheet")).toBeVisible();
