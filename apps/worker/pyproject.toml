@@ -110,6 +110,7 @@ allowed-unresolved-imports = [
   "lv_chordia.**",
   "mir_eval.**",
   "onnxruntime.**",
+  "pretty_midi.**",
   "soundfile.**",
   "torch.**",
 ]
