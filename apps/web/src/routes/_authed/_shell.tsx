@@ -3,6 +3,7 @@ import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-rout
 import { BrandMark } from "../../components/ui/brand-mark.tsx";
 import { SettingsIcon, TuningIcon } from "../../components/ui/icons.tsx";
 import { Problem } from "../../components/ui/screens.tsx";
+import { SiteFooter } from "../../components/ui/site-footer.tsx";
 import { ThemeButton } from "../../components/ui/theme-button.tsx";
 import { sessionQuery, signOut } from "../../lib/auth.ts";
 import { DEMO } from "../../lib/demo.ts";
@@ -23,7 +24,7 @@ function ShellLayout() {
   });
 
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr]">
+    <div className="grid min-h-dvh grid-rows-[auto_1fr_auto]">
       <header className="app-header flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 max-sm:gap-x-0 max-sm:px-2.5 sm:px-6">
         <Link
           to="/"
@@ -81,6 +82,7 @@ function ShellLayout() {
         ) : null}
       </header>
       <Outlet />
+      <SiteFooter />
     </div>
   );
 }

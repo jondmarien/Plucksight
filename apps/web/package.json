@@ -18,6 +18,8 @@
     "@fretsight/score": "workspace:*",
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.172.1",
+    "@vercel/analytics": "2.0.1",
+    "@vercel/speed-insights": "2.1.1",
     "better-auth": "1.7.32",
     "music-metadata": "13.6.2",
     "react": "19.3.1",

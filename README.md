@@ -12,7 +12,8 @@ The demo has one song, **Porch Light**, with no accounts or uploads. Take the gu
 
 **Free to self-host, source on GitHub.** Run Plucksight on your own computer to turn a file or mic recording into chords, strumming and fingerpicking tabs. It suggests a tuning and capo and plays along in time. With an AI model on your own computer or an OpenAI key, you can ask the built-in coach about a part. It runs on a normal CPU.
 
-[![CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml)
+[![CI](https://github.com/jondmarien/Plucksight/actions/workflows/ci.yml/badge.svg)](https://github.com/jondmarien/Plucksight/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/jondmarien/Plucksight?color=2b6cb0&logo=github&logoColor=white)](https://github.com/jondmarien/Plucksight/releases)
 [![Runtime: Bun 1.5](https://img.shields.io/badge/runtime-Bun_1.5-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
 [![Python 3.12](https://img.shields.io/badge/worker-Python_3.12-3776ab?logo=python&logoColor=white)](https://www.python.org)
 [![React 19](https://img.shields.io/badge/UI-React_19-61dafb?logo=react&logoColor=black)](https://react.dev)
@@ -492,7 +493,7 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 **What you can count on**
 - **It is free, and it stays free.** No paid plan, no subscription, no ads. Host it yourself for as long as you like.
 - **Your tabs are yours alone.** There is no public library, and nobody can browse or search what you play.
-- **Your data is not for sale.** No trackers and no analytics. The app says which other service gets what, before you use it.
+- **Your data is not for sale.** Your copy has no trackers and no analytics, and the app says which other service gets what, before you use it. Only [our demo page](https://www.plucksight.app/#privacy) counts visits, without cookies and without telling us who you are.
 
 **What we ask of you**
 - **Bring music that you may use:** your own recordings, or songs that you got legally.
@@ -531,7 +532,7 @@ No, but it is much faster. It depends on how you install Plucksight:
 <details>
 <summary><b>Does it run on Windows without Docker or WSL?</b></summary>
 
-Yes. [CI](https://github.com/jondmarien/fretsight/actions/workflows/ci.yml) runs every test suite on Windows as well as Linux: the web app, the API, the worker, the browser tests, and the real models.
+Yes. [CI](https://github.com/jondmarien/Plucksight/actions/workflows/ci.yml) runs every test suite on Windows as well as Linux: the web app, the API, the worker, the browser tests, and the real models.
 </details>
 
 <details>

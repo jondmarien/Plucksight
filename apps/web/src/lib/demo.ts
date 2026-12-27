@@ -7,4 +7,5 @@
  */
 export const DEMO = import.meta.env.MODE === "demo";
 
+export const DEMO_SITE = "https://www.plucksight.app/";
 export const REPOSITORY = "https://github.com/jondmarien/Plucksight";
