@@ -15,19 +15,21 @@ import httpx
 
 from fretsight_worker import youtube
 from fretsight_worker.client import ApiClient, ApiRejected
-from fretsight_worker.contracts import Lease, SongAnalysis
+from fretsight_worker.contracts import Lease, SongAnalysis, SongFacts
 from fretsight_worker.media import Media, wav_frames
 from fretsight_worker.progress import JobProgress
 from fretsight_worker.types import Audio, JobCancelled, Report, StageError
 
 
-@dataclass(frozen=True)
+@dataclass
 class Job:
     lease: Lease
     folder: Path
     client: ApiClient
     progress: JobProgress
     media: Media
+    facts: SongFacts | None = None
+    """What YouTube says is played in the video, once it is downloaded."""
 
     def stage(self, name: str) -> Report:
         return self.progress.stage(name)
@@ -55,6 +57,7 @@ class Job:
                 check=self.check,
                 browser=browser,
             )
+            self.facts = youtube.read_facts(raw.parent)
         else:
             raw = self.folder / "upload"
             self._download_upload(raw, part_of(report, 0.0, 0.7))

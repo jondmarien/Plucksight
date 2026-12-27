@@ -7,7 +7,7 @@ from support.fake_api import TOKEN, FakeApi, JobState, running_api
 from support.jobs import demo_song, make_lease
 
 from fretsight_worker.client import ApiClient
-from fretsight_worker.contracts import SongAnalysis
+from fretsight_worker.contracts import SongAnalysis, SongFacts
 from fretsight_worker.job import Job
 from fretsight_worker.jobs import JobRunner
 from fretsight_worker.media import Media
@@ -61,6 +61,16 @@ def test_a_result_is_delivered(run) -> None:
     state = run(lambda _: song)
     assert state.completed.analysis == song
     assert state.failed is None
+
+
+def test_what_the_video_says_goes_with_the_result(run) -> None:
+    facts = SongFacts(title="Lantern Road", artist="June", album=None, year=2004)
+
+    def work(job: Job) -> SongAnalysis:
+        job.facts = facts
+        return demo_song()
+
+    assert run(work).completed.facts == facts
 
 
 def test_a_stage_error_reaches_the_user(run) -> None:

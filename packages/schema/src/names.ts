@@ -89,6 +89,34 @@ export function readVideoName({ title, channel }: Pick<YouTubeInfo, "title" | "c
   return { title, artist: null };
 }
 
+/** Somebody else plays it, or nobody does. The song that YouTube names is then the original. */
+const NOT_THE_ORIGINAL =
+  /\b(?:covers?|covered|karaoke|backing track|lesson|tutorial|how to play|reaction)\b/i;
+
+const has = (text: string, part: string): boolean => ` ${text} `.includes(` ${part} `);
+
+/**
+ * What YouTube says is played in a video. It also names music in the background and the original of a
+ * cover, so it only counts when the video is called after that song. `isSure` when the video or its
+ * channel names the artist too.
+ */
+export function songInVideo<Facts extends { title: string | null; artist: string | null }>(
+  video: Pick<YouTubeInfo, "title" | "channel">,
+  facts: Facts,
+): { facts: Facts & SongName; isSure: boolean } | null {
+  const { title, artist } = facts;
+  if (!title || !artist || NOT_THE_ORIGINAL.test(video.title)) return null;
+  const song = plainName(title);
+  const player = plainArtist(artist);
+  const called = lettersOnly(video.title);
+  if (!song || !player || !has(called, song)) return null;
+  const read = readVideoName(video).artist;
+  if (read)
+    return plainArtist(read) === player ? { facts: { ...facts, title }, isSure: true } : null;
+  const isSure = has(called, player) || ownersOf(video.channel).includes(squeezed(artist));
+  return { facts: { ...facts, title }, isSure };
+}
+
 export interface SongName {
   title: string;
   artist: string | null;

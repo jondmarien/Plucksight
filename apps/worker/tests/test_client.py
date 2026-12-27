@@ -7,7 +7,7 @@ import pytest
 from support.jobs import demo_song, make_lease
 
 from fretsight_worker.client import ApiClient, ApiRejected, ApiUnavailable, LeaseLost
-from fretsight_worker.contracts import Fail
+from fretsight_worker.contracts import Fail, SongFacts
 
 FAILURE = Fail(code="analysis_failed", message="It did not work.", retryable=True)
 
@@ -108,6 +108,18 @@ def test_complete_is_retried_through_an_outage() -> None:
 
     assert len(bodies) == 4
     assert json.loads(bodies[3]) == {"analysis": song.model_dump(mode="json")}
+
+
+def test_what_a_video_says_goes_along_with_the_result() -> None:
+    bodies: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(request.content)
+        return httpx.Response(204)
+
+    facts = SongFacts(title="Lantern Road", artist="June", album=None, year=None)
+    client_for(handler).complete(make_lease("separate"), None, facts)
+    assert json.loads(bodies[0]) == {"analysis": None, "facts": facts.model_dump()}
 
 
 def test_retries_end() -> None:

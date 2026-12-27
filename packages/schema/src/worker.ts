@@ -119,10 +119,19 @@ export const InterpretationSchema = z
   })
   .meta({ id: "Interpretation" });
 
+/** Longer than we keep, so that a long name is cut by the API and never refuses a finished song. */
+const Said = z.string().min(1).max(1000).nullable();
+/** What YouTube says is played in a video. Nobody has checked it. */
+export const SongFactsSchema = z
+  .strictObject({ title: Said, artist: Said, album: Said, year: z.int().nullable() })
+  .meta({ id: "SongFacts" });
+
 export const CompleteSchema = z
   .strictObject({
     /** Required for `analyze` and `rearrange`, null for `separate`. */
     analysis: SongAnalysisShape.nullable(),
+    /** Only after a download that came with any. */
+    facts: SongFactsSchema.nullish(),
   })
   .meta({ id: "Complete" });
 
@@ -138,6 +147,7 @@ export const FailSchema = z
 export type LeaseRequest = z.infer<typeof LeaseRequestSchema>;
 export type Lease = z.infer<typeof LeaseSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
+export type SongFacts = z.infer<typeof SongFactsSchema>;
 export type Complete = z.infer<typeof CompleteSchema>;
 export type Fail = z.infer<typeof FailSchema>;
 export type InterpretRequest = z.infer<typeof InterpretRequestSchema>;

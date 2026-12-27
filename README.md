@@ -382,6 +382,8 @@ Paste a link, and the song page shows the video while you play. The app cannot g
 
 YouTube tells us the name of the video and of the channel, and nothing about album or length. When the channel is the artist, `Artist - Song (Official Video)` becomes a song and its artist. Otherwise the name stays as it is, and you can change it.
 
+**With downloads switched on, some videos tell more.** YouTube lists the song, the artist and the album for many official uploads, and `yt-dlp` reads that along with the sound. A new song gets its name from there. That only counts when the video is called after that song, and not for covers, karaoke or lessons. When neither the video nor its channel names the artist, the name stays, and **Work it out again** offers the other one.
+
 **Downloads are off, and we suggest that you leave them off.** YouTube's terms of service do not allow them, and courts have ruled against services that offer them. If you run your own server and take that on yourself, `YTDLP_ENABLED=true` in `.env` lets the server fetch the sound with `yt-dlp`. Never do this on a server that is open to the public. YouTube often refuses anyway ("Sign in to confirm you're not a bot"), and the song then asks for a file as before.
 
 ### Optional: let it sign in with Firefox

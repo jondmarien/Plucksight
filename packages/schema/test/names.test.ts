@@ -5,6 +5,7 @@ import {
   plainName,
   possibleCredits,
   readVideoName,
+  songInVideo,
   withoutExtras,
 } from "../src/index.ts";
 
@@ -130,6 +131,39 @@ test("what a song is called by its file comes before its video, and only if it i
   expect(knownName({ ...song, youtube, fileDetails: artistOnly })).toEqual({
     title: "Lantern Road",
     artist: "June",
+  });
+});
+
+describe("the song that YouTube names in a video", () => {
+  const facts = { title: "Lantern Road", artist: "The Porch Swings", album: "Late Summer" };
+  const inVideo = (title: string, channel: string, other: object = {}) =>
+    songInVideo({ title, channel }, { ...facts, ...other });
+
+  test("is sure when the video or its channel names the artist too", () => {
+    for (const [title, channel] of [
+      ["Lantern Road", "The Porch Swings - Topic"],
+      ["The Porch Swings - Lantern Road (Official Video)", "PorchSwingsVEVO"],
+      ["The Porch Swings - Lantern Road [HD]", "Somebody else"],
+      ["Lantern Road (Official Video)", "Porch Swings Official"],
+    ] as const)
+      expect(inVideo(title, channel)).toEqual({ facts, isSure: true });
+    expect(inVideo("Lantern Road", "Good Old Songs")).toEqual({ facts, isSure: false });
+    const both = { artist: "The Porch Swings, June" };
+    expect(inVideo("Lantern Road", "The Porch Swings - Topic", both)?.isSure).toBe(true);
+  });
+
+  test("is not taken from music in the background, a cover or somebody else's song", () => {
+    for (const [title, channel] of [
+      ["My week on the farm", "The Porch Swings"],
+      ["Lantern Roads of Europe", "Travels"],
+      ["Lantern Road - The Porch Swings (cover by June)", "June"],
+      ["How to play Lantern Road by The Porch Swings", "June"],
+      ["The Porch Swings - Lantern Road KARAOKE", "Sing"],
+      ["Copper Kettle - Lantern Road", "Copper Kettle"],
+    ] as const)
+      expect(inVideo(title, channel)).toBeNull();
+    expect(inVideo("Lantern Road", "The Porch Swings - Topic", { title: null })).toBeNull();
+    expect(inVideo("Lantern Road", "The Porch Swings - Topic", { artist: null })).toBeNull();
   });
 });
 

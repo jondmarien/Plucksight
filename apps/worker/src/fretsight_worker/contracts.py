@@ -160,6 +160,16 @@ class Progress(BaseModel):
     progress: confloat(ge=0.0, le=1.0)
 
 
+class SongFacts(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    title: constr(min_length=1, max_length=1000) | None
+    artist: constr(min_length=1, max_length=1000) | None
+    album: constr(min_length=1, max_length=1000) | None
+    year: conint(ge=-9007199254740991, le=9007199254740991) | None
+
+
 class Fail(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -368,6 +378,7 @@ class Complete(BaseModel):
         extra="forbid",
     )
     analysis: SongAnalysis | None
+    facts: SongFacts | None = None
 
 
 class WorkerContracts(BaseModel):

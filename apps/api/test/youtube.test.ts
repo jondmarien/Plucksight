@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { extractVideoId } from "@fretsight/schema";
+import { extractVideoId, knownName, type SongFacts } from "@fretsight/schema";
 import { fetchYouTubeInfo } from "../src/youtube.ts";
 import { createHarness, VIDEO_ID } from "./harness.ts";
 
@@ -132,6 +132,81 @@ test.each([
   const response = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
   expect(await response.json()).toMatchObject({ title: "backwoods", artist });
   expect((await harness.worker.lease()).artist).toBe(artist);
+});
+
+const SAID = {
+  title: "Lantern Road",
+  artist: "The Porch Swings",
+  album: "Late Summer",
+  year: 2004,
+};
+/** A song that was made from a video of that name. */
+async function fromVideo(title: string, channel: string, facts?: SongFacts) {
+  const fetcher = () => Promise.resolve(Response.json({ title, author_name: channel }));
+  const harness = await createHarness({ deps: { fetcher } });
+  const owner = await harness.client("a@example.com");
+  const url = `https://youtu.be/${VIDEO_ID}`;
+  const created = await owner.json("POST", "/api/songs/youtube", { url, promise: 1 });
+  const { id } = (await created.json()) as { id: string };
+  await harness.worker.finishAnalysis(facts);
+  return { harness, owner, id };
+}
+
+test("a new song takes its name, artist and album from what the video says", async () => {
+  const { harness, owner, id } = await fromVideo(
+    "The Porch Swings: Lantern Road (Official Video)",
+    "Good Old Songs",
+    SAID,
+  );
+  await using _ = harness;
+  expect(await owner.song(id)).toMatchObject({
+    title: "Lantern Road",
+    artist: "The Porch Swings",
+    analysis: { title: "Lantern Road", artist: "The Porch Swings" },
+    fileDetails: { ...SAID, isrc: null },
+  });
+
+  // Its own name stays when it is worked out again, and so does the album.
+  const { revision } = await owner.song(id);
+  const edits = [{ type: "setMeta", title: "Our song", artist: "June" }];
+  await owner.json("PATCH", `/api/songs/${id}`, { revision, edits });
+  expect((await owner.send("POST", `/api/songs/${id}/redo`)).status).toBe(202);
+  await harness.worker.finishAnalysis({ ...SAID, album: "Best of Porches", year: 2020 });
+  expect(await owner.song(id)).toMatchObject({
+    title: "Our song",
+    artist: "June",
+    fileDetails: { album: "Late Summer", year: 2004 },
+  });
+});
+
+test("when nobody names the artist, the song keeps its name and can be offered another", async () => {
+  const video = "Lantern Road (Official Video)";
+  const { harness, owner, id } = await fromVideo(video, "Good Old Songs", SAID);
+  await using _ = harness;
+  const song = await owner.song(id);
+  expect(song).toMatchObject({ title: video, fileDetails: SAID });
+  expect(song.artist).not.toBe(SAID.artist);
+  expect(knownName(song)).toEqual({ title: "Lantern Road", artist: "The Porch Swings" });
+});
+
+test("a video about something else, and one that says nothing, change nothing", async () => {
+  for (const facts of [SAID, undefined]) {
+    const { harness, owner, id } = await fromVideo("My week on the farm", "June", facts);
+    await using _ = harness;
+    expect(await owner.song(id)).toMatchObject({
+      title: "My week on the farm",
+      fileDetails: null,
+    });
+  }
+});
+
+test("long and odd names from a video are cut, and never cost the song", async () => {
+  const facts = { ...SAID, artist: `The Porch Swings, ${"x".repeat(900)}`, album: " \n ", year: 7 };
+  const { harness, owner, id } = await fromVideo("Lantern Road", "The Porch Swings - Topic", facts);
+  await using _ = harness;
+  const { artist, fileDetails } = await owner.song(id);
+  expect(artist).toHaveLength(200);
+  expect(fileDetails).toMatchObject({ album: null, year: null });
 });
 
 test("with yt-dlp off a link waits for audio, and adding a file starts the analysis", async () => {

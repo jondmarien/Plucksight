@@ -21,6 +21,7 @@ from fretsight_worker.contracts import (
     LeaseRequest,
     Progress,
     SongAnalysis,
+    SongFacts,
 )
 from fretsight_worker.types import JobCancelled, Report
 
@@ -150,8 +151,12 @@ class ApiClient:
             )
         )
 
-    def complete(self, lease: Lease, analysis: SongAnalysis | None) -> None:
-        body = Complete(analysis=analysis).model_dump_json().encode()
+    def complete(
+        self, lease: Lease, analysis: SongAnalysis | None, facts: SongFacts | None = None
+    ) -> None:
+        result = Complete(analysis=analysis, facts=facts)
+        # An API from before there were any refuses the field.
+        body = result.model_dump_json(exclude=None if facts else {"facts"}).encode()
         headers = {"Content-Type": "application/json"}
         self._retry(
             lambda: self._send(

@@ -84,7 +84,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
                 {known.artist ? ` by ${known.artist}` : ""}
               </>
             }
-            note={`${detail.fileDetails?.title || detail.fileDetails?.artist ? "That came with the file, or was looked up." : "That is what the video says."} Otherwise the title and artist stay as they are.`}
+            note={`${detail.fileDetails?.title || detail.fileDetails?.artist ? "That came with the recording, or was looked up." : "That is what the video says."} Otherwise the title and artist stay as they are.`}
             checked={takesName}
             onChange={setTakesName}
             testId="redo-name"
