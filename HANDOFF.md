@@ -139,9 +139,11 @@ Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of ag
 - Both packages are public. GitHub does not let that be undone.
 
 ## The demo
-`bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody.
+`bun run build:demo` makes the same app without a server, for [plucksight.app](https://plucksight.app). `apps/web/src/demo/server.ts` answers in the browser what the API would, for one song, and forgets everything with the page. Nothing of it may end up in the normal build: `e2e/demo` checks that, and that the demo sends nothing to anybody but the counting below.
 - `vercel.json` has the build, the headers and the rewrites. `e2e/demo/serve.ts` reads the same file, so the tests run under the real Content-Security-Policy.
 - The four recordings come from `apps/worker/scripts/demo_tracks.py`. Run it again when `fixtures/demo-song.json` changes.
+- **It counts visits** with Vercel's Web Analytics and Speed Insights, asked for by Jon on 2026-12-27. `demo-analytics.ts` runs only on plucksight.app itself, cuts off everything after `?` and `#`, and leaves out browsers that send Do Not Track or Global Privacy Control. Never use `track` or `identify`: the text for visitors in `demo-privacy.tsx` says that nobody is known or followed. When one of the two files changes, change the other. **The normal app gets none of it,** a promise in the README, and a test checks the build.
+- Both are switched on in the Vercel project. On the free plan they stop for a while after 50,000 events a month and 10,000 in 30 days, shared by all of Jon's projects there, and cost nothing extra.
 - The home page plays the first four chords of Porch Light. The optional tour uses `#tour` on the demo song and controls the same player as the rest of the app.
 - Keep only the finished videos (the full tour and both 15-second social cuts), animated WebP and 1200 × 630 PNG poster in `docs/assets/demo/`. Brag working folders stay local and ignored. The demo build copies only the PNG.
 - What needs the worker or a key (another tuning, the coach, uploads) says that it only works in one's own copy.
