@@ -37,10 +37,11 @@ class Listener:
             if self._separator
             else Stems(None, None, None)
         )
+        guitar = Audio(stems.guitar, audio.duration_ms) if stems.guitar else audio
         return (
             self._beats.track(audio, _ignore),
             self._chords.detect(audio, stems, _ignore),
-            self._notes.transcribe(stems.for_notes(audio), _ignore),
+            self._notes.transcribe(guitar, _ignore),
             audio.duration_ms,
         )
 

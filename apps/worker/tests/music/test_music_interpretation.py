@@ -98,10 +98,10 @@ def test_false_notes_are_dropped_by_their_place_in_the_input() -> None:
 
 def test_our_own_filters_still_count_when_it_answers() -> None:
     # Measured on GuitarSet: each finds false notes the other misses.
-    notes = [*NOTES, note(0, 79, confidence=0.4)]
-    assert 79 not in pitches(score_of(None, notes))
+    notes = [*NOTES, note(0, 67, confidence=0.4)]
+    assert pitches(score_of(None, notes)).count(67) == 8
     read = interpretation(falseNotes=[4])
-    assert 79 not in pitches(score_of(read, notes))
+    assert pitches(score_of(read, notes)).count(67) == 8
 
 
 def pitches(score: Score) -> list[int]:

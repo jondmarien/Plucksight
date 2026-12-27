@@ -20,7 +20,7 @@ from fretsight_worker.models.device import Movable, half_precision, run_model
 from fretsight_worker.models.download import Weights, fetch_checkpoint
 from fretsight_worker.models.loading import Lazy, import_librosa
 from fretsight_worker.models.pcm import Samples, read_stereo
-from fretsight_worker.models.progress import forward_only, part
+from fretsight_worker.models.progress import forward_only
 from fretsight_worker.models.safe_load import load_checkpoint
 from fretsight_worker.types import SAMPLE_RATE, Audio, RawNote, Report
 
@@ -56,10 +56,6 @@ ONSET_THRESHOLD = 0.3
 OFFSET_THRESHOLD = 0.3
 FRAME_THRESHOLD = 0.1
 LONGEST_FRAMES = 600
-
-WIDE = 0.1
-"""Energy of what differs between left and right, compared with what both share: -10 dB. The guitars
-of 27 of 30 recorded songs lie above -8 dB, and those of songs in mono below -40 dB."""
 
 Signal = NDArray[np.float32]
 Frames = NDArray[np.float32]
@@ -214,8 +210,8 @@ def load_guitar_gaps() -> NoteModel:
     network = Network()
     network.mel.copy_(state.pop("logmel_extractor.melW"))
     # The same transform as `torch.stft`, written as a convolution.
-    for half in ("real", "imag"):
-        del state[f"spectrogram_extractor.stft.conv_{half}.weight"]
+    for part in ("real", "imag"):
+        del state[f"spectrogram_extractor.stft.conv_{part}.weight"]
     network.load_state_dict(state)
     return GuitarGaps(network.eval())
 
@@ -238,43 +234,12 @@ class GuitarGapsTranscriber:
         heard, self.device_used = run_model(
             self._model,
             self._device,
-            lambda model: listen_to_sides(model, samples, progress),
+            lambda model: listen(model, model.prepare(samples), progress),
             task="Finding the notes",
         )
         notes = _to_notes(find_notes(heard), guitar.duration_ms)
         report(1.0)
         return notes
-
-
-def listen_to_sides(model: NoteModel, samples: Samples, report: Report) -> Heard:
-    """Two guitars are often recorded left and right, and in mono they cover each other up.
-
-    So a wide recording is heard three times: in mono, and each side alone. This takes three times
-    as long.
-    """
-    views = [samples, samples[:1], samples[1:]] if is_wide(samples) else [samples]
-    found = [
-        listen(model, model.prepare(view), part(report, i / len(views), (i + 1) / len(views)))
-        for i, view in enumerate(views)
-    ]
-    return found[0] if len(found) == 1 else Heard(*map(agreed, *found))
-
-
-def is_wide(samples: Samples) -> bool:
-    left, right = samples
-    both = np.vdot(left, left) + np.vdot(right, right)
-    shared = 2 * np.vdot(left, right)
-    return bool(both - shared > WIDE * (both + shared))
-
-
-def agreed(mono: Frames, left: Frames, right: Frames) -> Frames:
-    """The mean of the two highest, because a guitar on the left is not on the right.
-
-    On 30 recorded songs this raises the F1 of the written notes by 0.022. The highest alone gains
-    0.020 but writes more wrong notes, and the mean of all three gains 0.005.
-    """
-    lowest = np.minimum(np.minimum(mono, left), right)
-    return (mono + left + right - lowest) / 2
 
 
 def windows(frames: int) -> Iterator[tuple[int, int, int]]:

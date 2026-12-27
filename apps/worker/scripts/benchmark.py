@@ -25,7 +25,7 @@ from fretsight_worker.music.interpretation import sure_notes
 from fretsight_worker.music.score import build_score
 from fretsight_worker.registry import build_stages
 from fretsight_worker.settings import Settings
-from fretsight_worker.types import Stages
+from fretsight_worker.types import Audio, Stages
 
 MAX_MS = 15 * 60_000
 
@@ -75,8 +75,9 @@ def run(song: Path, media: Media, stages: Stages) -> dict[str, float]:
             grid = stages.beats.track(audio, _nothing)
         with timed("chords"):
             chords = stages.chords.detect(audio, stems, _nothing)
+        guitar = Audio(stems.guitar, audio.duration_ms) if stems.guitar else audio
         with timed("notes"):
-            notes = strongest(stages.notes.transcribe(stems.for_notes(audio), _nothing))
+            notes = strongest(stages.notes.transcribe(guitar, _nothing))
         with timed("arrange"):
             build_score(grid, chords, sure_notes(notes), audio.duration_ms)
         tracks = [audio.path, stems.instrumental, stems.guitarless, stems.guitar]

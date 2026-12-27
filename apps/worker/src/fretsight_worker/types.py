@@ -46,12 +46,6 @@ class Stems:
     instrumental: Path | None
     guitarless: Path | None
     guitar: Path | None
-    rest: Path | None = None
-    """Everything but the singer, the bass and the drums. Only if `guitar` holds hardly anything."""
-
-    def for_notes(self, mix: Audio) -> Audio:
-        """What the note model listens to."""
-        return Audio(self.rest or self.guitar or mix.path, mix.duration_ms)
 
 
 @dataclass(frozen=True)

@@ -125,7 +125,7 @@ class Ears:
             if source == "guitar":
                 mix = self.sound(excerpt, "mix")
                 stems = self._stages.separator.separate(mix, Path(name) / "stems", _ignore)
-                shutil.copyfile(stems.for_notes(mix).path, unfinished)
+                shutil.copyfile(stems.guitar or mix.path, unfinished)
             else:
                 original = excerpt.audio if source == "mix" else excerpt.stem
                 if original is None:

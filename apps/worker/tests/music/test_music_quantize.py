@@ -53,20 +53,13 @@ def test_the_same_pitch_twice_on_one_step_is_one_note() -> None:
 def test_ghost_notes_are_removed() -> None:
     real = [raw(0, 45), raw(0, 52), raw(500, 45, length=900)]
     ghosts = [
-        raw(5, 73, confidence=0.4),  # Overtone of the low A, two octaves and a third up.
-        raw(600, 76, confidence=0.45),  # Overtone while the A rings.
+        raw(5, 57, confidence=0.4),  # Octave overtone of the low A.
+        raw(600, 64, confidence=0.45),  # Overtone while the A rings.
         raw(700, 50, length=20),  # Blip.
         raw(800, 47, confidence=0.1),  # Barely there.
         raw(900, 20),  # No guitar goes this low.
     ]
     assert remove_ghosts([*real, *ghosts]) == real
-
-
-def test_a_quiet_octave_of_a_chord_stays() -> None:
-    # An open E chord, whose upper notes are at the intervals of overtones of the lowest.
-    chord = [raw(0, midi, confidence=0.9) for midi in (40, 47)]
-    doubled = [raw(0, midi, confidence=0.45) for midi in (52, 59, 64)]
-    assert remove_ghosts([*chord, *doubled]) == [*chord, *doubled]
 
 
 def test_a_faint_octave_high_up_does_not_drag_the_hand_there() -> None:

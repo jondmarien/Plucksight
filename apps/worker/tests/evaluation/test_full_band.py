@@ -47,15 +47,6 @@ class NoGuitar(Fake):
         return Stems(None, None, None)
 
 
-class HiddenGuitar(Separator):
-    """The rest of the band, where the guitar is, is a fifth as loud as the mix."""
-
-    def separate(self, audio, out_dir, report) -> Stems:
-        stems = super().separate(audio, out_dir, report)
-        write_stereo(out_dir / "rest.wav", read_stereo(audio.path) / 5)
-        return replace(stems, rest=out_dir / "rest.wav")
-
-
 class Beats(Fake):
     def track(self, audio, report) -> BeatGrid:
         beats = [i * 500.0 for i in range(SECONDS * 2)]
@@ -117,9 +108,6 @@ def test_the_note_model_hears_what_the_app_would_give_it(tmp_path: Path, excerpt
     without = stages(separator=NoGuitar("none"))
     Ears(tmp_path, without).notes(excerpt, "guitar")
     assert [heard.split()[-1] for heard in without.notes.heard] == ["0.50"], "the mix"
-    hidden = stages(separator=HiddenGuitar("hidden"))
-    Ears(tmp_path, hidden).notes(excerpt, "guitar")
-    assert [heard.split()[-1] for heard in hidden.notes.heard] == ["0.10"]
 
 
 def test_nothing_is_heard_twice_by_the_same_code(tmp_path: Path, excerpt: Excerpt) -> None:

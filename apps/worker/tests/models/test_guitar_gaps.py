@@ -115,7 +115,7 @@ class Metronome:
 
     def prepare(self, samples):
         mono = np.zeros(samples.shape[1] * guitar_gaps.MODEL_RATE // SAMPLE_RATE, np.float32)
-        loud = np.flatnonzero(samples.mean(axis=0) > 0.5) * guitar_gaps.MODEL_RATE // SAMPLE_RATE
+        loud = np.flatnonzero(samples[0] > 0.5) * guitar_gaps.MODEL_RATE // SAMPLE_RATE
         mono[loud] = 1
         return mono
 
@@ -159,48 +159,6 @@ def test_a_recording_shorter_than_a_window(make_audio, recorder) -> None:
     assert note.end_ms <= audio.duration_ms
     quiet = make_audio(np.zeros((2, 100), np.float32), "quiet.wav")
     assert GuitarGapsTranscriber(load=Metronome).transcribe(quiet, recorder()) == []
-
-
-def clicks(left: list[float], right: list[float], seconds: int = 24) -> np.ndarray:
-    samples = np.zeros((2, seconds * SAMPLE_RATE), np.float32)
-    for side, times in zip(samples, (left, right), strict=True):
-        side[[round(at * SAMPLE_RATE) for at in times]] = 0.9
-    return samples
-
-
-def test_guitars_on_the_left_and_right_are_heard_one_by_one(make_audio, recorder) -> None:
-    # In the middle of both, each is too quiet for this model.
-    left, right, both = [0.5, 9.0, 17.2], [1.5, 12.0, 23.4], [5.0]
-    report, model = recorder(), Metronome()
-    audio = make_audio(clicks(left + both, right + both))
-    notes = GuitarGapsTranscriber(load=lambda: model).transcribe(audio, report)
-    assert [note.start_ms for note in notes] == pytest.approx(
-        [at * 1000 for at in sorted(left + right + both)], abs=10
-    )
-    # What two of the three agree on counts in full, what only one side has counts half.
-    assert notes[2].confidence == pytest.approx(0.9)
-    assert notes[0].confidence == pytest.approx(0.45)
-    assert report.values == sorted(report.values)
-    assert report.values[-1] == 1.0
-
-
-@pytest.mark.parametrize(("quieter", "passes"), [(0.0, 1), (0.4, 1), (0.6, 3), (1.0, 3)])
-def test_only_a_wide_recording_takes_three_times_as_long(
-    make_audio, quieter: float, passes: int
-) -> None:
-    # The right side has the sound of the left, and less and less of it.
-    sound = np.random.default_rng(2).normal(0, 0.1, SAMPLE_RATE).astype(np.float32)
-    model = Metronome()
-    audio = make_audio(np.stack([sound, (1 - quieter) * sound]))
-    GuitarGapsTranscriber(load=lambda: model).transcribe(audio, lambda _: None)
-    assert len(model.batches) == passes
-
-
-def test_silence_is_not_wide(make_audio) -> None:
-    model = Metronome()
-    quiet = make_audio(np.zeros((2, SAMPLE_RATE), np.float32))
-    assert GuitarGapsTranscriber(load=lambda: model).transcribe(quiet, lambda _: None) == []
-    assert len(model.batches) == 1
 
 
 def test_it_can_be_cancelled_between_batches(recorder) -> None:

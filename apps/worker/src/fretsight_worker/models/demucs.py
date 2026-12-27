@@ -15,7 +15,7 @@ from fretsight_worker.models.download import Weights, fetch_checkpoint
 from fretsight_worker.models.loading import Lazy, package_version
 from fretsight_worker.models.pcm import Samples, read_stereo
 from fretsight_worker.models.progress import forward_only
-from fretsight_worker.models.stems import is_faint, write_stems
+from fretsight_worker.models.stems import write_stems
 from fretsight_worker.types import Audio, Report, Stems
 
 # Pinned by content: the file names the class to build, so it must not change under us.
@@ -28,8 +28,6 @@ WEIGHTS = Weights(
 )
 
 STEMS = ("guitar", "vocals")
-RHYTHM = ("bass", "drums")
-"""Needed as one sound, and only for a song with hardly any guitar in its stem."""
 OVERLAP = 0.25
 
 
@@ -73,7 +71,7 @@ def load_htdemucs() -> SegmentModel:
     torch.backends.mha.set_fastpath_enabled(False)
     model: Any = load_safetensors_model(fetch_checkpoint(WEIGHTS))
     model.eval()
-    keep_stems(model, STEMS + RHYTHM)
+    keep_stems(model, STEMS)
     return HtDemucs(model)
 
 
@@ -98,7 +96,6 @@ def keep_stems(model: Any, stems: Sequence[str]) -> None:
 def separate_mix(model: SegmentModel, mix: Samples, report: Report) -> dict[str, Samples]:
     """Overlap-add over segments, keeping only the stems we need.
 
-    Those are `STEMS`, and `rhythm`, which is all of `RHYTHM`, if the guitar is faint.
     `demucs.api.Separator` holds all six stems of the whole song several times over, which is close
     to 6 GB for 15 minutes. This gives the same result as its `shifts=0` mode in a fraction of that.
     """
@@ -107,19 +104,17 @@ def separate_mix(model: SegmentModel, mix: Samples, report: Report) -> dict[str,
     mean, scale = float(mono.mean()), float(mono.std(ddof=1)) + 1e-8 if frames > 1 else 1.0
     normalized = ((mix - mean) / scale).astype(np.float32)
     keep = [model.sources.index(name) for name in STEMS]
-    rhythm = [model.sources.index(name) for name in RHYTHM]
 
     segment = model.segment_frames
     half = segment // 2
     fade = np.concatenate([np.arange(1, half + 1), np.arange(segment - half, 0, -1)])
     fade = (fade / fade.max()).astype(np.float32)
 
-    total = np.zeros((len(keep) + 1, *mix.shape), dtype=np.float32)
+    total = np.zeros((len(keep), *mix.shape), dtype=np.float32)
     weight = np.zeros(frames, dtype=np.float32)
     starts = range(0, frames, int(segment * (1 - OVERLAP)))
     for done, start in enumerate(starts, start=1):
-        heard = model.predict(normalized, start)
-        output = np.stack([*heard[keep], heard[rhythm].sum(axis=0)])
+        output = model.predict(normalized, start)[keep]
         if not np.isfinite(output).all():
             # Some GPUs return garbage instead of failing. Raising lets the CPU have a try.
             raise RuntimeError("The model returned values that are not numbers")
@@ -130,10 +125,7 @@ def separate_mix(model: SegmentModel, mix: Samples, report: Report) -> dict[str,
     total /= weight
     total *= scale
     total += mean
-    stems: dict[str, Samples] = dict(zip((*STEMS, "rhythm"), total, strict=True))
-    if not is_faint(stems["guitar"], mix):
-        del stems["rhythm"]
-    return stems
+    return dict(zip(STEMS, total, strict=True))
 
 
 class DemucsSeparator:
@@ -157,4 +149,4 @@ class DemucsSeparator:
             lambda model: separate_mix(model, mix, progress),
             task="Separating the guitar",
         )
-        return write_stems(mix, **stems, out_dir=out_dir)
+        return write_stems(mix, guitar=stems["guitar"], vocals=stems["vocals"], out_dir=out_dir)
