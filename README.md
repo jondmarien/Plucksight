@@ -591,6 +591,10 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
+<p align="center">
+  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Next: a guitar version, better capos, and choosing the key by name. After that: triplets, hammer-ons, slides and bends, Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
+</p>
+
 Next, in this order. The [roadmap](ROADMAP.md) has the rest, and what is not planned:
 
 - [ ] **A guitar version of songs with hardly any guitar,** with the riff or the melody and not only the chords.

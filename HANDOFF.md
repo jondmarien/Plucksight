@@ -5,7 +5,7 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 **Read first:** [AGENTS.md](AGENTS.md) (the rules) · [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
 ## Where things stand, 2026-12-26
-No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.md) says the same for people who use the app: when the order changes here, change it there and in the README too.
+No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.md) says the same for people who use the app: when the order changes here, change it there and in the README too. The picture in both does not follow by itself: change the words in `e2e/roadmap-picture.ts`, run `bun e2e/roadmap-picture.ts`, and look at the result.
 
 **The newest release is [`v0.1.2`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.2),** made by Jon on 2026-12-27 (UTC). It has the own AI for the coach and the guided demo.
 
