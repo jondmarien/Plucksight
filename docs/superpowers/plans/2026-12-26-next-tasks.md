@@ -123,7 +123,7 @@ Steps:
 2. Try a safer start: standard tuning without a capo, and offer the capo as easier. That costs one click in songs that need one.
 3. Look for evidence in the notes, such as the lowest one. In `ghost` 49 notes are a low Eb, below the lowest string of standard tuning. A half step down and drop D with capo 1 both reach it, so this alone does not always decide.
 
-**`backwoods`:** Jon said twice on 2026-12-26 that it is correct. The copy in the app is a half step down, set after the first analysis, so we take that as the right setup. An older note in [HANDOFF.md](../../../HANDOFF.md#to-look-into-is-the-tab-right) says the opposite, perhaps because the guitar was not retuned then. If a half step down is right, `starting_setup` chose wrong here: it scored 73.7 against 67.4 for standard, and only a lead of more than 8 counts. One song is no reason to change that number. Put it into the test.
+**`backwoods`:** Jon said twice on 2026-12-26 that it is correct. The copy in the app is a half step down, set after the first analysis, so we take that as the right setup. An older note said the opposite, perhaps because the guitar was not retuned then. If a half step down is right, `starting_setup` chose wrong here: it scored 73.7 against 67.4 for standard, and only a lead of more than 8 counts. One song is no reason to change that number. Put it into the test.
 
 Jon finds `ghost` a bit off. That copy was made with the old note model, so add the song again before looking for a bug.
 

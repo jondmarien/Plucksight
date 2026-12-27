@@ -227,7 +227,7 @@ winget install --id ezwinports.make -e
 | Path | What it is |
 | --- | --- |
 | [`apps/web`](apps/web) | The React app: player, tabs, editor |
-| [`apps/api`](apps/api) | Bun and Hono server: accounts, uploads, jobs, sharing |
+| [`apps/api`](apps/api) | Bun and Hono server: accounts, uploads, jobs, the coach, backups |
 | [`apps/worker`](apps/worker) | Python worker: the whole audio pipeline |
 | [`packages/schema`](packages/schema) | The song format and API contracts. The Python models are generated from it |
 | [`packages/score`](packages/score) | Turns a song into alphaTex, applies edits, finds chord shapes |
@@ -306,7 +306,7 @@ Most assistants tell you how a part could be easier. This one writes it:
 
 ## 🎯 How accurate is it?
 
-Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Plucky, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80. On 30 real recordings of bands it was only about 0.39, with 86% of chord roots right, and the chord model already knew those songs. So with a band, trust the chords more than the single notes.
+Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780), one acoustic guitar at a time. Chords are scored on the accompaniment recordings only: 30 without Plucky, 15 with it. Songs with a full band are harder. In a made-up band, our recordings mixed with real drums, bass and vocals, the notes score about 0.80. On 60 real recordings of bands it was only about 0.40, with 87% of chord roots right, and the chord model already knew those songs. So with a band, trust the chords more than the single notes. [What we tried](docs/superpowers/plans/2026-12-26-next-tasks.md#accuracy-with-a-full-band) did not make that better.
 
 | What | Without Plucky, 60 recordings | With Plucky, 22 of them |
 | --- | --- | --- |
@@ -317,7 +317,7 @@ Measured on real recordings from [GuitarSet](https://zenodo.org/records/3371780)
 
 - **Plucky adds little to these.** It helped more with our earlier note model: 93% of chord roots instead of 87%, on other recordings. What this table does not show is that it also names the sections and gives you tips.
 - **The string is a choice, not a mistake.** We prefer open positions. The players often sat around frets 6 to 10, so the same notes land elsewhere.
-- **Capos are guesses.** None of these recordings used one, and Plucksight still started 27% of them with a capo or another tuning, mostly in keys like Eb. One click changes it.
+- **Capos are guesses.** None of these recordings used one, and Plucksight still started 27% of them with a capo or another tuning, mostly in keys like Eb. It misses capos too: of four songs that are played with one, it found one. If you know the capo, set it under the tuning, and the tab is written again to fit.
 
 You can repeat this yourself: see [the research notes](docs/research/2026-12-24-stack.md).
 
@@ -591,18 +591,20 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
-- [x] **A demo to try in the browser,** with the demo song. No account and no uploads. It is built, and goes online at plucksight.app next.
-- [ ] **Desktop app.** One download that installs the rest itself. The plan is [here](docs/superpowers/plans/2026-12-24-web-mvp.md).
-- [ ] **Triplets, hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
-- [ ] **Accuracy with a full band,** measured and improved.
-- [ ] **Android app** on the same backend.
+Next, in this order. The [roadmap](ROADMAP.md) has the rest, and what is not planned:
+
+- [ ] **A guitar version of songs with hardly any guitar,** with the riff or the melody and not only the chords.
+- [ ] **Better capos.** Today they are guesses, and often wrong.
+- [ ] **Choose the key by its name,** and correct a wrong one.
+- [ ] **Triplets, then hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
 
 ## 📚 Docs
 
 | Doc | What |
 | --- | --- |
+| [Roadmap](ROADMAP.md) | What comes next, what was stopped, and what is not planned |
 | [Design](docs/superpowers/specs/2026-12-24-fretsight-design.md) | How the pieces fit, and the rules they follow |
-| [Plan](docs/superpowers/plans/2026-12-24-web-mvp.md) | What is being built, task by task |
+| [Plan](docs/superpowers/plans/2026-12-24-web-mvp.md) | How the web app was built, task by task, and the plan for a desktop app |
 | [Research](docs/research/2026-12-24-stack.md) | Model benchmarks, licences, GPU prices, sources |
 | [Speed](docs/research/2026-12-26-speed.md) | Where the time goes, what made it faster and what did not |
 
