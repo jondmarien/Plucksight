@@ -89,6 +89,51 @@ export function readVideoName({ title, channel }: Pick<YouTubeInfo, "title" | "c
   return { title, artist: null };
 }
 
+/** Between the names of several artists, or between them and the song. */
+const LINKS = /\b(?:and|with|feat|ft|featuring|x|vs|by|the)\b/g;
+
+/** Every artist by themselves, out of `A, B & C`. */
+const artistsIn = (artist: string): string[] =>
+  artist
+    .split(/\s(?:feat|ft|featuring|with|and|x|vs)\b|[,;&/]/i)
+    .map((name) => lettersOnly(name).replace(/^the (?=.)/, ""))
+    .filter(Boolean);
+
+/** Whole words only. Null when they are not there. */
+function without(text: string, words: string): string | null {
+  const at = ` ${text} `.indexOf(` ${words} `);
+  return at < 0 ? null : `${text.slice(0, at)}${text.slice(at + words.length)}`.trim();
+}
+
+/**
+ * What YouTube says is played in a video. It also names music in the background and the original of a
+ * cover, so it only counts when the video is called after that song: its name, the artists, and nothing
+ * else, like "part 2" or "cover by". `isSure` when the video or its channel names an artist too.
+ */
+export function songInVideo<Facts extends { title: string | null; artist: string | null }>(
+  video: Pick<YouTubeInfo, "title" | "channel">,
+  facts: Facts,
+): { facts: Facts & SongName; isSure: boolean } | null {
+  const { title, artist } = facts;
+  if (!title || !artist) return null;
+  const artists = artistsIn(artist);
+  let rest = without(plainName(video.title), plainName(title));
+  if (rest === null || artists.length === 0) return null;
+  const isArtist = (name: string): boolean =>
+    artists.some((one) => one.replaceAll(" ", "") === squeezed(name));
+  const read = readVideoName(video).artist;
+  let isSure = read === null ? ownersOf(video.channel).some(isArtist) : isArtist(read);
+  if (read !== null && !isSure) return null;
+  // The longest first: one name can be a part of another.
+  for (const name of artists.toSorted((a, b) => b.length - a.length)) {
+    const less = without(rest, name);
+    if (less === null) continue;
+    rest = less;
+    isSure = true;
+  }
+  return rest.replace(LINKS, "").trim() ? null : { facts: { ...facts, title }, isSure };
+}
+
 export interface SongName {
   title: string;
   artist: string | null;

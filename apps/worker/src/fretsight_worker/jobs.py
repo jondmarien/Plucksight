@@ -72,7 +72,7 @@ class JobRunner:
             job = Job(lease, folder, self._client, progress, self._media)
             analysis = self._pipeline.run(job)
             progress.check()
-            self._client.complete(lease, analysis)
+            self._client.complete(lease, analysis, job.facts)
 
     def _fail(self, lease: Lease, failure: Fail) -> None:
         try:

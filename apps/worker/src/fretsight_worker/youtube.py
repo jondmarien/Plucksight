@@ -7,6 +7,7 @@ better than trying a blocked address again.
 from __future__ import annotations
 
 import importlib.util
+import json
 import logging
 import re
 import sys
@@ -14,6 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from fretsight_worker.contracts import SongFacts
 from fretsight_worker.process import Completed, ProcessTimeout, run
 from fretsight_worker.types import StageError
 
@@ -23,6 +25,11 @@ _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 _TIMEOUT = 600
 # yt-dlp trusts the length the server states for its own limit, so the folder is measured as well.
 _MAX_FOLDER_BYTES = 120_000_000
+
+_FACTS = "facts.json"
+_MAX_FACTS_BYTES = 64 * 1024
+# The API keeps 200 characters, and counts some of them twice.
+_MAX_NAME = 400
 
 _BLOCKED = "YouTube did not allow this download. Add the audio file instead."
 _UNAVAILABLE = "This video is private, removed or restricted. Add the audio file instead."
@@ -55,6 +62,8 @@ def build_command(video_id: str, max_ms: int, browser: str | None = None) -> lis
         *("--downloader", "native", "--max-filesize", "100M", "--match-filters", filters),
         *("--socket-timeout", "15", "--retries", "3", "--fragment-retries", "3"),
         *("--abort-on-error", "--restrict-filenames", "--no-progress"),
+        # Comes with the page that is read anyway, so YouTube is not asked for anything more.
+        *("--print-to-file", "%(.{track,artists,album,release_year})j", _FACTS),
         *("-f", "ba[protocol=https]", "-o", "source.%(ext)s"),
         *("--", f"https://www.youtube.com/watch?v={video_id}"),
     ]
@@ -115,6 +124,34 @@ def download(
     # Not stdout: it can contain the video's title, which is the user's business.
     log.warning("yt-dlp gave no file (%s): %s", failure.code, result.stderr[-1000:])
     raise failure
+
+
+def read_facts(folder: Path) -> SongFacts | None:
+    """What YouTube says is played in the video. The song is as good without, so no errors."""
+    try:
+        with (folder / _FACTS).open("rb") as file:
+            said = json.loads(file.read(_MAX_FACTS_BYTES))
+        if not isinstance(said, dict):
+            return None
+        artists = said.get("artists")
+        names = [_name(artist) for artist in artists] if isinstance(artists, list) else []
+        year = said.get("release_year")
+        facts = SongFacts(
+            title=_name(said.get("track")),
+            artist=_name(", ".join(name for name in names if name)),
+            album=_name(said.get("album")),
+            year=year if type(year) is int and 1000 <= year <= 2999 else None,
+        )
+    except (OSError, ValueError, RecursionError):
+        return None
+    return facts if facts.title or facts.artist or facts.album else None
+
+
+def _name(text: object) -> str | None:
+    if not isinstance(text, str):
+        return None
+    # Half an emoji cannot be sent on.
+    return text.encode("utf-8", "ignore").decode()[:_MAX_NAME].strip() or None
 
 
 def _explain(result: Completed, max_ms: int) -> StageError:

@@ -138,7 +138,7 @@ export const SongSummarySchema = z.object({
   madeWith: z.string().nullable(),
   /** Size of the last file that was sent for it. Null without one, and up to 0.1.3. */
   sourceBytes: z.int().nullable(),
-  /** From the last file that said anything, or looked up. Title and artist above can have been changed since. */
+  /** From the last file that said anything, from the video, or looked up. Title and artist above can have been changed since. */
   fileDetails: FileDetailsSchema.nullable(),
   /** Address of a small JPEG picture. */
   cover: z.string().nullable(),

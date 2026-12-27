@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Lease, SongAnalysis, SongDetail } from "@fretsight/schema";
+import type { Lease, SongAnalysis, SongDetail, SongFacts } from "@fretsight/schema";
 import { applyEdits } from "@fretsight/score";
 import demo from "../../../fixtures/demo-song.json" with { type: "json" };
 import { type AppDeps, createApp } from "../src/app.ts";
@@ -225,8 +225,8 @@ export class Worker {
     return this.job(lease, "POST", "progress", JSON.stringify({ stage: "chords", progress }));
   }
 
-  complete(lease: Lease, analysis: SongAnalysis | null): Promise<Response> {
-    return this.job(lease, "POST", "complete", JSON.stringify({ analysis }));
+  complete(lease: Lease, analysis: SongAnalysis | null, facts?: SongFacts): Promise<Response> {
+    return this.job(lease, "POST", "complete", JSON.stringify({ analysis, facts }));
   }
 
   fail(lease: Lease, code: string, retryable = false): Promise<Response> {
@@ -235,11 +235,11 @@ export class Worker {
   }
 
   /** Leases the next `analyze` job and finishes it with the demo song and two tracks. */
-  async finishAnalysis(): Promise<void> {
+  async finishAnalysis(facts?: SongFacts): Promise<void> {
     const lease = await this.lease(["analyze"]);
     await this.track(lease, "original", "0123456789");
     await this.track(lease, "guitar", "guitar-bytes");
-    const response = await this.complete(lease, demoSong());
+    const response = await this.complete(lease, demoSong(), facts);
     if (response.status !== 204) throw new Error(`Complete failed: ${await response.text()}`);
   }
 }

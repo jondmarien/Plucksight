@@ -9,7 +9,10 @@ import {
   type Lease,
   type Progress,
   type RearrangeRequest,
+  type FileDetails,
   type SongAnalysis,
+  type SongFacts,
+  songInVideo,
   type TrackKind,
 } from "@fretsight/schema";
 import { and, asc, count, eq, inArray, isNull, lte } from "drizzle-orm";
@@ -23,6 +26,7 @@ import { assertRoom } from "../media/storage.ts";
 import type { MediaStore } from "../media/store.ts";
 import { findHiddenNotes, type HiddenNote, restoreHiddenNotes } from "../songs/hidden-notes.ts";
 import { newToken, secretsMatch, sha256 } from "../security.ts";
+import { cleanText } from "../youtube.ts";
 import type { JobSignal } from "./signal.ts";
 
 export const LEASE_SECONDS = 60;
@@ -81,6 +85,31 @@ interface JobsDeps {
 }
 
 /** `coverAt` of the song is up to the caller. */
+/** What the song knew before stays, and what the video says fills the gaps. */
+function detailsInVideo(
+  { youtubeTitle, youtubeChannel, fileDetails: known }: SongRow,
+  said: SongFacts,
+): { details: FileDetails; isSure: boolean } | null {
+  if (youtubeTitle === null) return null;
+  const clean = (text: string | null): string | null => (text && cleanText(text)) || null;
+  const found = songInVideo(
+    { title: youtubeTitle, channel: youtubeChannel ?? "" },
+    { title: clean(said.title), artist: clean(said.artist) },
+  );
+  if (!found) return null;
+  const { title, artist } = found.facts;
+  const album = clean(said.album);
+  const year = said.year !== null && said.year >= 1000 && said.year <= 2999 ? said.year : null;
+  const details = {
+    title: known?.title ?? title,
+    artist: known?.artist ?? artist,
+    // An album and a year belong together.
+    ...(known?.album ? { album: known.album, year: known.year } : { album, year }),
+    isrc: known?.isrc ?? null,
+  };
+  return { details, isSure: found.isSure };
+}
+
 export function writeCover(tx: Tx, songId: string, jpeg: Buffer): void {
   tx.insert(cover)
     .values({ songId, jpeg })
@@ -280,7 +309,7 @@ export class JobService {
     if (replaced) await store.remove([replaced]);
   }
 
-  async complete(lease: LeaseCredentials, { analysis }: Complete): Promise<void> {
+  async complete(lease: LeaseCredentials, { analysis, facts }: Complete): Promise<void> {
     const { db, store, log } = this.deps;
     const problems = analysis ? findSongProblems(analysis) : [];
     const { unused, requeued } = writeTransaction(db, (tx) => {
@@ -298,7 +327,7 @@ export class JobService {
         return { unused: [], requeued: true };
       }
       const files = current.kind === "rearrange" ? [] : this.#publishMedia(tx, current, target);
-      this.#finish(tx, current, target, analysis);
+      this.#finish(tx, current, target, analysis, facts ?? null);
       return { unused: files, requeued: false };
     });
     if (requeued) this.announce();
@@ -501,11 +530,21 @@ export class JobService {
       : findHiddenNotes(input, analysis, target.hiddenNotes);
   }
 
-  #finish(tx: Tx, current: JobRow, target: SongRow, analysis: SongAnalysis | null): void {
+  #finish(
+    tx: Tx,
+    current: JobRow,
+    target: SongRow,
+    analysis: SongAnalysis | null,
+    facts: SongFacts | null,
+  ): void {
     const picture = tx.select().from(stagedCover).where(eq(stagedCover.jobId, current.id)).get();
     tx.delete(job).where(eq(job.id, current.id)).run();
     if (picture) writeCover(tx, target.id, picture.jpeg);
-    const named = current.renames ? current.fileDetails : null;
+    const video = facts && detailsInVideo(target, facts);
+    const fileDetails = current.fileDetails ?? video?.details;
+    // A song that is there already may have been renamed. It keeps its name, and can be offered this one.
+    const isNew = target.analysis === null && video?.isSure;
+    const named = current.renames || isNew ? fileDetails : null;
     const title = named?.title ?? target.title;
     const artist = named?.artist ?? target.artist ?? analysis?.artist ?? null;
     // An error stays: it was cleared when this job was queued, so it is from another job since then.
@@ -521,7 +560,7 @@ export class JobService {
       }),
       ...(analysis &&
         current.kind === "analyze" && { madeWith: analysis.provenance.workerVersion }),
-      ...(current.fileDetails && { fileDetails: current.fileDetails }),
+      ...(fileDetails && { fileDetails }),
       ...(picture && { coverAt: this.deps.now() }),
     });
   }

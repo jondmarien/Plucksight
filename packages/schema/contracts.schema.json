@@ -819,9 +819,74 @@
               "type": "null"
             }
           ]
+        },
+        "facts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SongFacts"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": ["analysis"],
+      "additionalProperties": false
+    },
+    "SongFacts": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artist": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "album": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["title", "artist", "album", "year"],
       "additionalProperties": false
     },
     "Fail": {
