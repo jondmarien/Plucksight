@@ -288,7 +288,8 @@ def load_song_former() -> SectionModel:
 
         def forward(self, x: Any) -> Any:
             angles = angles_for(len(x), self.rotary_pos_emb.inv_freq)
-            for norms, layer in self.layers:  # ty: ignore[not-iterable]
+            layers: Any = self.layers
+            for norms, layer in layers:
                 x = x + layer(norms[0](x), angles)
             return self.final_norm(x)
 
