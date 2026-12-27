@@ -4,6 +4,8 @@ import {
   type FileDetails,
   FileDetailsSchema,
   LyricsSchema,
+  LookedUpSchema,
+  LookUpSchema,
   PatchSongSchema,
   RearrangeSongSchema,
   SongDetailSchema,
@@ -156,6 +158,14 @@ const lookUpRoute = createRoute({
   request: { params: IdParam },
   responses: { 200: songResponse, ...errors },
 });
+/** For a file that is about to be sent for a song. Nothing is saved: it goes along with the file. */
+const lookUpNameRoute = createRoute({
+  method: "post",
+  path: "/look-up",
+  middleware: limitBody(JSON_LIMIT),
+  request: { body: jsonBody(LookUpSchema) },
+  responses: { 200: json(LookedUpSchema, "What was found, if anything."), ...errors },
+});
 const redoRoute = createRoute({
   method: "post",
   path: "/{id}/redo",
@@ -289,7 +299,13 @@ export function songRoutes(deps: SongRoutesDeps) {
       const song = songs.get(userId, id);
       lookupLimiter.take(userId);
       const found = await lookup.find(song);
-      return c.json(found ? songs.saveFound(userId, id, found) : song, 200);
+      return c.json(found ? songs.saveFound(userId, id, song.revision, found) : song, 200);
+    })
+    .openapi(lookUpNameRoute, async (c) => {
+      if (config.publicServer) throw notFound();
+      lookupLimiter.take(c.var.user.id);
+      const found = await lookup.find(c.req.valid("json"));
+      return c.json({ found: found && { ...found, cover: found.cover?.toBase64() ?? null } }, 200);
     })
     .openapi(redoRoute, (c) => c.json(songs.redo(c.var.user.id, c.req.valid("param").id), 202))
     .openapi(deleteRoute, async (c) => {

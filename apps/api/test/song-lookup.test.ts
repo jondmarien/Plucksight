@@ -119,6 +119,18 @@ describe("looking up a song", () => {
     });
   });
 
+  test("another take of the song does not bring its album", async () => {
+    const original = recording({ length: 150_000 });
+    const again = recording({ releases: [release(COLLECTION, "Second Summer", "2015")] });
+    const covers = { [ALBUM]: jpeg, [COLLECTION]: jpeg };
+    const there = world({ recordings: [original, again], covers });
+    expect(await find(there, swings)).toMatchObject({ album: "Second Summer", year: 2015 });
+    // The same take, which the database has once more for the album it was made for.
+    const same = recording({ length: 201_000 });
+    const also = world({ recordings: [again, same], covers });
+    expect(await find(also, swings)).toMatchObject({ album: "Late Summer", year: 2004 });
+  });
+
   test("a busy answer is tried again, and is an error when it stays", async () => {
     expect(await find(world({ busy: 3 }), swings)).toMatchObject({ title: "Lantern Road" });
     const there = world();
@@ -204,6 +216,57 @@ describe("a song that is looked up", () => {
     expect(new Uint8Array(await cover.arrayBuffer())).toEqual(own);
   });
 
+  test("does not undo a change that was made while it was looked up", async () => {
+    const there = world();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let asked: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => (asked = resolve));
+    const fetcher: FetchLike = async (url, init) => {
+      asked();
+      await held;
+      return there.fetcher(url, init);
+    };
+    await using harness = await createHarness({
+      config: { publicServer: false },
+      deps: { fetcher, lookupPause },
+    });
+    const { owner, id } = await readySong(harness);
+    const rename = async (title: string) => {
+      const { revision } = await owner.song(id);
+      const edits = [{ type: "setMeta", title, artist: "the porch swings" }];
+      await owner.json("PATCH", `/api/songs/${id}`, { revision, edits });
+    };
+    await rename("lantern road");
+    const lookup = owner.send("POST", `/api/songs/${id}/look-up`);
+    await waiting;
+    await rename("Our arrangement");
+    answer();
+    expect((await lookup).status).toBe(409);
+    expect(await owner.song(id)).toMatchObject({ title: "Our arrangement", cover: null });
+  });
+
+  test("a name alone is looked up without saving anything", async () => {
+    await using harness = await createHarness({
+      config: { publicServer: false },
+      deps: { fetcher: world().fetcher, lookupPause },
+    });
+    const owner = await harness.client("a@example.com");
+    const body = { ...swings, durationMs: 200_000 };
+    const answer = await owner.json("POST", "/api/songs/look-up", body);
+    expect(await answer.json()).toEqual({
+      found: {
+        title: "Lantern Road",
+        artist: "The Porch Swings",
+        album: "Late Summer",
+        year: 2004,
+        cover: Buffer.from(jpeg).toString("base64"),
+      },
+    });
+    const none = await owner.json("POST", "/api/songs/look-up", { ...body, title: "Other" });
+    expect(await none.json()).toEqual({ found: null });
+  });
+
   test("is not on a server for strangers", async () => {
     const there = world();
     await using harness = await createHarness({
@@ -212,6 +275,8 @@ describe("a song that is looked up", () => {
     });
     const { owner, id } = await readySong(harness);
     expect((await owner.send("POST", `/api/songs/${id}/look-up`)).status).toBe(404);
+    const name = { ...swings, durationMs: null };
+    expect((await owner.json("POST", "/api/songs/look-up", name)).status).toBe(404);
     expect(there.asked).toEqual([]);
   });
 });

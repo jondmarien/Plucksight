@@ -1,3 +1,4 @@
+import { possibleCredits } from "@fretsight/schema";
 import type {
   AstraStatus,
   Promised,
@@ -9,7 +10,7 @@ import type {
 } from "@fretsight/schema";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReadFile, readFileDetails, smallCover } from "../file-details.ts";
-import { api } from "./client.ts";
+import { type Api, api } from "./client.ts";
 import {
   astraQuery,
   practiceQuery,
@@ -35,6 +36,45 @@ export async function saveCover(
   return jpeg ? api.saveCover(id, jpeg, jobId).catch(() => null) : null;
 }
 
+/**
+ * Fills in what a new file for a song does not say. It goes along with the file, so that it only counts
+ * once that has worked.
+ */
+export async function withLookUp(
+  read: ReadFile,
+  saved: Pick<SongDetail, "title" | "artist" | "cover">,
+  rename: boolean,
+  ask: Api["lookUpName"] = (name) => api.lookUpName(name),
+): Promise<ReadFile> {
+  const { details, durationMs } = read;
+  const name: SongName = {
+    title: (rename && details?.title) || saved.title,
+    artist: (rename && details?.artist) || saved.artist,
+  };
+  if (possibleCredits(name).length === 0) return read;
+  const { found } = await ask({ ...name, durationMs });
+  if (!found) return read;
+  return {
+    ...read,
+    details: {
+      title: rename ? found.title : (details?.title ?? found.title),
+      artist: rename ? found.artist : (details?.artist ?? found.artist),
+      // An album and a year belong together.
+      ...(details?.album
+        ? { album: details.album, year: details.year }
+        : { album: found.album, year: found.year }),
+      isrc: details?.isrc ?? null,
+    },
+    // A cover that is there stays.
+    picture:
+      found.cover && !saved.cover
+        ? new Blob([Uint8Array.from(atob(found.cover), (c) => c.charCodeAt(0))], {
+            type: "image/jpeg",
+          })
+        : null,
+  };
+}
+
 export function useAttachAudio(id: string) {
   const client = useQueryClient();
   return useMutation({
@@ -49,8 +89,11 @@ export function useAttachAudio(id: string) {
       rename?: boolean;
       lookUp?: boolean;
     }) => {
-      const read = await readFileDetails(file);
-      if (lookUp && !read.picture) await api.lookUp(id);
+      let read = await readFileDetails(file);
+      if (lookUp && !read.picture) {
+        const saved = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
+        read = await withLookUp(read, saved, options.rename ?? false);
+      }
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
       return (await saveCover(id, read, song.job?.id)) ?? song;
     },

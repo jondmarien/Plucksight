@@ -27,7 +27,8 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   // Without an artist there is too little to go by, and a public server has no covers.
   const lacksDetails =
     config?.publicServer === false && (detail.cover === null || (name ?? detail).artist === null);
-  const canLookUp = lacksDetails && possibleCredits(name ?? detail).length > 0;
+  // A file that is still to come may say who plays.
+  const canLookUp = lacksDetails && (!hasAudio || possibleCredits(name ?? detail).length > 0);
   const lookUp = canLookUp && looksUp;
   const problem = unsaved
     ? "Your last edits are still being saved. Try again in a moment."
@@ -71,7 +72,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
                 {known.artist ? ` by ${known.artist}` : ""}
               </>
             }
-            note={`${detail.fileDetails?.title ? "That is what the file says." : "That is what the video says."} Otherwise the title and artist stay as they are.`}
+            note={`${detail.fileDetails?.title || detail.fileDetails?.artist ? "That came with the file, or was looked up." : "That is what the video says."} Otherwise the title and artist stay as they are.`}
             checked={takesName}
             onChange={setTakesName}
             testId="redo-name"

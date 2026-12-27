@@ -292,12 +292,17 @@ export class SongService {
     });
   }
 
-  /** Puts in what was found for a song. A cover that is there stays, and so do the album and the year. */
-  saveFound(ownerId: string, id: string, found: FoundSong): SongDetail {
+  /**
+   * Puts in what was found for a song as it was at `revision`. A cover that is there stays, and so do
+   * the album and the year.
+   */
+  saveFound(ownerId: string, id: string, revision: number, found: FoundSong): SongDetail {
     return writeTransaction(this.deps.db, (tx) => {
       const row = this.#owned(tx, ownerId, id);
       if (this.#jobKinds(tx, id).length > 0)
         throw conflict("This song is already being worked on.");
+      // Looking up takes a while, and somebody can have given it another name meanwhile.
+      if (row.revision !== revision) throw stale(row.revision);
       const { title, artist, album, year } = found;
       const renamed = title !== row.title || artist !== row.artist;
       if (found.cover && row.coverAt === null) writeCover(tx, id, found.cover);

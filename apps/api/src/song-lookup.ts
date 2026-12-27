@@ -23,6 +23,7 @@ const MAX_COVER = 256 * 1024;
 const MAX_HOPS = 4;
 /** Albums that are asked for a cover, because not every one has a picture. */
 const MAX_ALBUMS = 3;
+const SAME_TAKE_MS = 5000;
 
 const ReleaseSchema = z.object({
   status: z.string().nullish(),
@@ -92,9 +93,17 @@ export function pickRecordings(
     );
 }
 
-/** The albums of those recordings, each once, the likeliest first. */
+/**
+ * The albums of the first recording, each once, the likeliest first. Others count as the same take when
+ * they are as long: the database often has one for each album.
+ */
 export function pickReleases(recordings: readonly Recording[]): Release[] {
+  const length = recordings[0]?.length;
   const releases = recordings
+    .filter(
+      (found, i) =>
+        i === 0 || !length || (found.length && Math.abs(found.length - length) <= SAME_TAKE_MS),
+    )
     .flatMap((found) => found.releases ?? [])
     .toSorted((a, b) => rank(a) - rank(b) || (yearOf(a) ?? 9999) - (yearOf(b) ?? 9999));
   return [

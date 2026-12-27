@@ -88,6 +88,26 @@ export const FileDetailsSchema = z.object({
 });
 export type FileDetails = z.infer<typeof FileDetailsSchema>;
 
+export const LookUpSchema = z.strictObject({
+  title: z.string().min(1).max(200),
+  artist: Tag,
+  durationMs: z.number().positive().nullable(),
+});
+export type LookUp = z.infer<typeof LookUpSchema>;
+export const LookedUpSchema = z.object({
+  found: z
+    .object({
+      title: z.string(),
+      artist: z.string(),
+      album: z.string().nullable(),
+      year: z.int().nullable(),
+      /** A small JPEG as base64. */
+      cover: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type LookedUp = z.infer<typeof LookedUpSchema>;
+
 export const JobViewSchema = z.object({
   id: z.string(),
   kind: JobKindSchema,

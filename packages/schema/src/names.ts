@@ -103,11 +103,14 @@ export function knownName(
 ): SongName | null {
   const { fileDetails: file, youtube } = song;
   const video = youtube && readVideoName(youtube);
-  const known = file?.title
-    ? { title: file.title, artist: file.artist ?? song.artist }
-    : video?.artist
-      ? video
-      : null;
+  const fromVideo = video?.artist ? video : null;
+  const known =
+    file?.title || file?.artist
+      ? {
+          title: file.title ?? fromVideo?.title ?? song.title,
+          artist: file.artist ?? song.artist,
+        }
+      : fromVideo;
   return known && (known.title !== song.title || known.artist !== song.artist) ? known : null;
 }
 

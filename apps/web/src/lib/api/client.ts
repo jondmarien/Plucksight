@@ -24,6 +24,9 @@ import {
   SavedLoopSchema,
   type SaveEndpoint,
   type SongDetail,
+  type LookedUp,
+  LookedUpSchema,
+  type LookUp,
   type Lyrics,
   LyricsSchema,
   SongDetailSchema,
@@ -91,6 +94,8 @@ export interface Api {
   retry(id: string): Promise<SongDetail>;
   /** Asks MusicBrainz for the cover, the album and the right spelling of the names. */
   lookUp(id: string): Promise<SongDetail>;
+  /** The same for a name, and nothing is saved. */
+  lookUpName(name: LookUp): Promise<LookedUp>;
   /** Works out a finished song from the start. Every change to its tab is lost. */
   redo(id: string): Promise<SongDetail>;
   remove(id: string): Promise<void>;
@@ -211,6 +216,7 @@ export function createApi(request: Fetch = send, sendFile: SendFile = sendOne): 
       read(SongDetailSchema, "PATCH", songPath(id), { revision, edits }),
     rearrange: (id, body) => read(SongDetailSchema, "POST", songPath(id, "/rearrange"), body),
     retry: (id) => read(SongDetailSchema, "POST", songPath(id, "/retry")),
+    lookUpName: (name) => read(LookedUpSchema, "POST", "/api/songs/look-up", name),
     lookUp: (id) => read(SongDetailSchema, "POST", songPath(id, "/look-up")),
     redo: (id) => read(SongDetailSchema, "POST", songPath(id, "/redo")),
     async remove(id) {

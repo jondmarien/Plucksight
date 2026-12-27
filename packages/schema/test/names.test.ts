@@ -121,6 +121,16 @@ test("what a song is called by its file comes before its video, and only if it i
   expect(
     knownName({ ...song, artist: "June", fileDetails: { title: "Lantern Road", artist: null } }),
   ).toEqual({ title: "Lantern Road", artist: "June" });
+  // Nor does one without a title take away that.
+  const artistOnly = { title: null, artist: "June" };
+  expect(knownName({ ...song, fileDetails: artistOnly })).toEqual({
+    title: "Our song",
+    artist: "June",
+  });
+  expect(knownName({ ...song, youtube, fileDetails: artistOnly })).toEqual({
+    title: "Lantern Road",
+    artist: "June",
+  });
 });
 
 test("a name is only looked up with somebody who plays it", () => {
