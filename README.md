@@ -34,9 +34,10 @@ Plucksight is a practice tool for guitarists, built for one person plus friends 
 - 🎼 **Chords and tabs together.** The chord before, the current one and the next one, a chord grid that follows the music, and a tab in three versions: the original transcription, a simpler fingerpicking part, and a strumming part.
 - 🤚 **Chords your hand likes.** Show the finger placement of every chord in the song. If one is too hard, pick another shape of the same chord. It is marked as yours, and the song stays as it is.
 - 🎤 **Lyrics in time,** if you [switch them on](#-lyrics). The words stand between the lines of the tab, each line under the beat it is sung on, and the word being sung is marked.
+- 🎹 **Songs without a guitar.** When there is hardly any guitar in a recording, the tab is made from the other instruments or the singer, with the bass of the chords. It is called "Arranged for guitar", because nobody played it like that.
 - 🎧 **Real play-along.** Switch between the original, the version without vocals, and the version without guitar, without losing your place. Slow it down, or type the tempo you want: the page always shows what you hear and how far it is from the song, like `72 BPM (−24)`. Loop a section, set the volume, add a count-in or a metronome.
 - 🔁 **Practice that remembers.** Save the bars you work on, let the loop speed itself up, open the song where you stopped, and see which days you played. Keep a streak that survives a day off, and share it as a picture.
-- 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. The built-in tuner gets your guitar there.
+- 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. Choose another key by its name too. The recording and YouTube stay in theirs, so that is for playing on your own. The built-in tuner gets your guitar there.
 - 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Print it, or save it as a Guitar Pro file.
 

@@ -17,7 +17,7 @@ from fretsight_worker.contracts import (
     TuningSuggestion,
 )
 from fretsight_worker.music.arrange import ORIGINAL, arrange
-from fretsight_worker.music.for_guitar import ARRANGED, into_reach, with_bass
+from fretsight_worker.music.for_guitar import ARRANGED, with_bass
 from fretsight_worker.music.grid import build_bars
 from fretsight_worker.music.interpretation import (
     interpreted_chords,
@@ -74,8 +74,6 @@ def build_score(
         warnings.append("No steady beat was found, so the bars are an even grid.")
     if interpretation:
         notes = real_notes(notes, interpretation)
-    if for_guitar:
-        notes = into_reach(notes)
     bars, sync_points, tempo = build_bars(grid, duration_ms, notes)
     if interpretation:
         chords = interpreted_chords(interpretation, grid.beats_ms, chords, bars)

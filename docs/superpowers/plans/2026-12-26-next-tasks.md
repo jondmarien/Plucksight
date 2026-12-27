@@ -64,18 +64,29 @@ The app as it is on `main`, without Plucky, on 30 seconds of real recordings fro
 It finds nearly everything and invents a lot, knows no strings, and needs about 2 s for each second of music on 4 cores. As a filter it helped a little. Jon stopped it there. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-large) (weights CC BY-NC 4.0) was not tried. Large chat models such as MiniMax or Tencent's Hy take no sound at all.
 
 ## A guitar version of songs without a guitar
-**Take this one next.** Jon hoped the app would turn any song into guitar tabs, also one with almost no guitar in it.
+**A first version is built. Jon has to hear it on real songs before anybody builds more.** Jon hoped the app would turn any song into guitar tabs, also one with almost no guitar in it. In one of Jon's songs "Original" had 57 notes in 4 minutes, in 16 of 86 bars.
 
-**What the app does today,** seen in one of Jon's songs with almost no guitar: "Original" has 57 notes in 4 minutes, in 16 of 86 bars. "Simple picking" and "Simple strumming" come from the chords, and have notes in 83 of 86 bars. The chords F, Am and G agree with a chord sheet online. So the chords are there. The riff and the melody are not.
+How it works (`music/for_guitar.py`, chosen in `AnalysisPipeline._notes`):
+1. If the guitar has notes in less than a quarter of the song, the note model hears the recording without singer, bass and drums. If there is little in that too, it hears the singer.
+2. The part moves by whole octaves to where most of it fits between E3 and E5. Each chord gets its bass note, unless something low sounds there.
+3. The first version of the tab is then called "Arranged for guitar" instead of "Original". The name is all that marks it, also after a change of the tuning, and "About this song" explains it.
 
-How it could work:
-1. If a song has almost no guitar, find the notes of the piano, synth or vocal melody instead.
-2. Move them into guitar range and combine them with the chords.
-3. Label it as arranged for guitar, so nobody mistakes it for what was really played.
+**Measured** on 30 seconds of 24 songs of `aam` that have no guitar, with exact labels. Notes in the finished tab against what all instruments play, within 100 ms, in any octave:
 
-- **Try it on a few songs before building any screens.** The note model learned from guitars, so synths and voices may come out messy.
-- Commit `d4a1505` listens to everything but the singer, the bass and the drums when the guitar is very faint. It was taken out, because it did not help to write down a guitar part. For an arrangement it can still be a start.
-- `aam` has exact labels for every instrument, so it can measure step 1. Nothing measures yet whether an arrangement is good to play. Only Jon can tell.
+| | F1 | Melody notes found |
+| --- | --- | --- |
+| 12 songs that were looked at while building, chords and beats from the labels | 0.75 | 0.77 |
+| The same, as the app was before, when the guitar track is empty (it hears the whole mix) | 0.72 | 0.74 |
+| The same, as the app was before, when the guitar track has a trace of something | **0.08** | 0.03 |
+| 12 other songs through the whole app, with its own beats and chords | 0.73 | 0.60 |
+| The same tabs with their pitches shuffled | 0.28 | |
+
+- **So the gain is for songs with a trace of guitar,** such as Jon's. A song with none was already written down from the whole mix, only without saying so.
+- The rule fires for 11 of the 12 other songs. In the last one the separation took a pan flute for a guitar.
+- It never fires for 84 clips of bands with a guitar and 60 of GuitarSet. Those clips were chosen where the guitar plays, so a whole song with only a short solo may be arranged.
+- **Weak:** flutes and clarinets, of which it often finds under a fifth. Voices: on 29 real recordings the note model gets an F1 of 0.46 in any octave, and `pyin` of librosa 0.39.
+- **Not tried:** a real song, Plucky's check of such a song, a GPU, and whether it is good to play. These songs are made by a program.
+- Demucs keeps one more sound for this. That was measured before as 2240 MB instead of 1905 MB for 15 minutes.
 
 ## A test for capos
 **After the guitar version.** The app does not detect a capo. `starting_setup` in `music/suggest.py` takes the setup that is easiest to play.
@@ -128,11 +139,9 @@ Steps:
 Jon finds `ghost` a bit off. That copy was made with the old note model, so add the song again before looking for a bug.
 
 ## Change the key
-**Asked for by Jon on 2026-12-26.** "Transpose" in the dialog "Tuning, capo and key" moves the chords and the tab by semitones, but it does not say which key comes out, and the recording stays where it is.
-
-**Decided by Jon on 2026-12-26, both of these:**
-1. **Pick a key by its name.** It is the same as transposing, so nothing new is needed in the worker. **Say in the dialog that the recording stays in its own key, and that this does not work with YouTube playback:** the tab will not match while the song plays.
-2. **Correct a key that was found wrong.** This changes the name only, not the chords or the tab. The app says C major for one of Jon's songs and F major for a cover of it with nearly the same chords.
+**Built, as Jon decided on 2026-12-26:**
+1. **Pick a key by its name:** "Play it in" in the dialog "Tuning, capo and key". It sets the transposition to the shortest way there. The dialog says that the recording and YouTube stay in their own key.
+2. **Correct a key that was found wrong:** "Key" in "About this song". It is the edit `setKey`, changes the name only, and can be undone.
 
 **Not now:** moving the recording too. The player changes the tempo with `preservesPitch` of the browser, and that cannot change the pitch. It needs a library, whose licence has to be checked, or a second version of each track made by the worker. YouTube playback cannot do it at all.
 

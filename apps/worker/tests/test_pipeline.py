@@ -223,6 +223,13 @@ def test_a_song_with_hardly_any_guitar_is_arranged_from_the_others(
         assert not any("not separated" in warning for warning in song.provenance.warnings)
 
 
+def test_plucky_sees_an_arrangement_at_the_pitch_that_will_be_written(tmp_path: Path) -> None:
+    chosen = stages(separator=WholeBand(), notes=NotesIn("band"))
+    state = analyze(tmp_path, chosen, interpretation=interpretation(falseNotes=[0]))
+    assert {note.midi for note in state.evidence[0].notes} == {64, 65, 66}
+    assert state.completed.analysis.arrangements[0].name == "Arranged for guitar"
+
+
 def original_pitches(state: JobState) -> list[int]:
     song = state.completed.analysis
     original = next(item for item in song.arrangements if item.id == "original")

@@ -16,7 +16,7 @@ from fretsight_worker.interpreter import (
 )
 from fretsight_worker.job import Job
 from fretsight_worker.media import is_silent
-from fretsight_worker.music.for_guitar import coverage, hardly_plays
+from fretsight_worker.music.for_guitar import coverage, hardly_plays, into_reach
 from fretsight_worker.music.interpretation import sure_notes
 from fretsight_worker.music.score import build_score
 from fretsight_worker.rearrange import run_rearrange
@@ -140,7 +140,8 @@ class AnalysisPipeline:
             parts.append(hear(stems.vocals, once_more))
         best = max(parts, key=lambda notes: coverage(notes, grid, audio.duration_ms))
         if not hardly_plays(best, grid, audio.duration_ms):
-            return best, True
+            # Now, so that Plucky judges the tuning by the pitches that will be written.
+            return into_reach(best), True
         return (guitar if stems.guitar else hear(audio.path, once_more)), False
 
     def _interpret(
