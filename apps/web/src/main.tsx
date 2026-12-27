@@ -29,6 +29,9 @@ declare module "@tanstack/react-router" {
   }
 }
 
+if (import.meta.env.MODE === "demo")
+  void import("./demo/demo-analytics.ts").then(({ countVisit }) => countVisit());
+
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 createRoot(root).render(

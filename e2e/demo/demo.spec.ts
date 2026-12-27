@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { playedSeconds } from "../helpers.ts";
 
 const ASSETS = join(import.meta.dirname, "../../apps/web");
 
-/** The promise of the demo: it talks to nobody, and the browser finds nothing to complain about. */
+/** The promise of the demo: only the real site counts visits. Here it talks to nobody, and the browser finds nothing to complain about. */
 function watch(page: Page, baseURL: string): string[] {
   const problems: string[] = [];
   page.on("request", (request) => {
@@ -143,6 +143,79 @@ test("the footer leads to the app, and is not on the song", async ({ page }) => 
   await expect(footer).toHaveCount(0);
 });
 
+/** The built demo at the address of the real one, with stand-ins for the two scripts of Vercel. */
+async function realSite(browser: Browser, baseURL: string, hello: object = {}) {
+  const context = await browser.newContext();
+  await context.addInitScript((values) => {
+    for (const [name, value] of Object.entries(values))
+      Object.defineProperty(navigator, name, { value });
+  }, hello);
+  const scripts: string[] = [];
+  const referrers = new Set<string | undefined>();
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "https://www.plucksight.app") return route.abort();
+    if (!url.pathname.startsWith("/_vercel/"))
+      return route.fulfill({
+        response: await route.fetch({ url: baseURL + url.pathname + url.search }),
+      });
+    scripts.push(url.pathname);
+    referrers.add((await route.request().allHeaders())["referer"]);
+    return route.fulfill({ contentType: "text/javascript", body: "" });
+  });
+  return { page: await context.newPage(), scripts, referrers };
+}
+
+test("the real site counts visits, and says what is counted", async ({ browser, baseURL }) => {
+  const { page, scripts, referrers } = await realSite(browser, baseURL ?? "");
+  await page.goto("https://www.plucksight.app/?who=me");
+  await expect
+    .poll(() => scripts.toSorted())
+    .toEqual(["/_vercel/insights/script.js", "/_vercel/speed-insights/script.js"]);
+  // The address of the page goes along in a header, and must not have more than the site in it.
+  expect([...referrers]).toEqual(["https://www.plucksight.app/"]);
+  // Vercel's scripts give every event to these before they send it.
+  const sent = await page.evaluate(() => {
+    const { vaq = [], siq = [] } = window as { vaq?: unknown[][]; siq?: unknown[][] };
+    const url = "https://www.plucksight.app/songs/porch-light?who=me#tour";
+    return [vaq, siq].map((queue) => {
+      const clean = queue.find(([name]) => name === "beforeSend")?.[1] as (event: object) => object;
+      return { calls: queue.map(([name]) => name), event: clean({ url }) };
+    });
+  });
+  const only = {
+    calls: ["beforeSend"],
+    event: { url: "https://www.plucksight.app/songs/porch-light" },
+  };
+  expect(sent).toEqual([only, only]);
+  expect(await page.evaluate(() => document.cookie)).toBe("");
+
+  await page.goto("https://www.plucksight.app/tuner");
+  await page.getByTestId("site-footer").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByTestId("demo-privacy")).toBeInViewport();
+  await expect(page.getByTestId("demo-privacy")).toContainText("Global Privacy Control");
+  await page.getByRole("link", { name: "Back to the demo" }).click();
+  await expect(page.getByTestId("open-demo-song")).toBeVisible();
+  await expect(page.getByTestId("demo-privacy")).toHaveCount(0);
+  // Once more from the front page, and straight from another site.
+  await page.getByTestId("site-footer").getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByTestId("demo-privacy")).toBeInViewport();
+  await page.goto("about:blank");
+  await page.goto("https://www.plucksight.app/#privacy");
+  await expect(page.getByTestId("demo-privacy")).toBeInViewport();
+  await page.context().close();
+});
+
+for (const hello of [{ globalPrivacyControl: true }, { doNotTrack: "1" }])
+  test(`whoever sends ${Object.keys(hello)[0]} is not counted`, async ({ browser, baseURL }) => {
+    const { page, scripts } = await realSite(browser, baseURL ?? "", hello);
+    await page.goto("https://www.plucksight.app/");
+    await expect(page.getByTestId("open-demo-song")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(scripts).toEqual([]);
+    await page.context().close();
+  });
+
 test("the tour is optional and can be closed without changing the mix", async ({ page }) => {
   await openSong(page);
   await expect(page.getByTestId("demo-guide")).toHaveCount(0);
@@ -252,4 +325,10 @@ test("nothing of the demo is in the normal app", () => {
   const isDemo = (file: string) => /^(demo-|server-)|\.m4a$/.test(file);
   expect(files("dist-demo").filter(isDemo).length).toBeGreaterThan(4);
   expect(files("dist").filter(isDemo)).toEqual([]);
+  // The README promises that somebody's own copy counts nothing.
+  const scripts = files("dist").filter((file) => file.endsWith(".js"));
+  const counting = scripts.filter((file) =>
+    /_vercel|@vercel\//.test(readFileSync(join(ASSETS, "dist/assets", file), "utf8")),
+  );
+  expect(counting).toEqual([]);
 });

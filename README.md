@@ -482,7 +482,7 @@ This app helps you to learn songs you love. Musicians wrote those songs, so we w
 **What you can count on**
 - **It is free, and it stays free.** No paid plan, no subscription, no ads. Host it yourself for as long as you like.
 - **Your tabs are yours alone.** There is no public library, and nobody can browse or search what you play.
-- **Your data is not for sale.** No trackers and no analytics. The app says which other service gets what, before you use it.
+- **Your data is not for sale.** Your copy has no trackers and no analytics, and the app says which other service gets what, before you use it. Only [our demo page](https://www.plucksight.app/#privacy) counts visits, without cookies and without telling us who you are.
 
 **What we ask of you**
 - **Bring music that you may use:** your own recordings, or songs that you got legally.
