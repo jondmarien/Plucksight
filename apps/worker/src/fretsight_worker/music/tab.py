@@ -52,7 +52,7 @@ def _beats(placed: list[tuple[GridNote, Placement]], bar: Bar) -> list[TabBeat]:
     beats = []
     for (tick, group), next_tick in zip(groups, ends, strict=True):
         longest = max(note.duration_ticks for note, _ in group)
-        duration = _written_length(longest, next_tick - tick)
+        duration = written_length(longest, next_tick - tick)
         fingers = picking_fingers([p.string for _, p in group]) if fingerstyle else {}
         beat_id = f"o-{bar.index}-{tick}"
         beats.append(
@@ -80,7 +80,7 @@ def _beats(placed: list[tuple[GridNote, Placement]], bar: Bar) -> list[TabBeat]:
     return beats
 
 
-def _written_length(sounding: int, space: int) -> int:
+def written_length(sounding: int, space: int) -> int:
     """Fill the space up to the next beat unless there is a real rest.
 
     Detected note ends are vague, and a page full of tiny rests is hard to read.
