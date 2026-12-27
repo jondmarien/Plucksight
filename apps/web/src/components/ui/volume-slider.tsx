@@ -15,6 +15,7 @@ export function VolumeSlider({ volume, onChange, disabled = false }: VolumeSlide
   if (!usable) return null;
 
   const change = (next: number): void => {
+    if (next > 0) beforeMute.current = next;
     onChange(next);
     saveVolume(next);
   };
@@ -29,10 +30,7 @@ export function VolumeSlider({ volume, onChange, disabled = false }: VolumeSlide
         aria-pressed={muted}
         title={muted ? "Sound on" : "Mute"}
         disabled={disabled}
-        onClick={() => {
-          if (!muted) beforeMute.current = volume;
-          change(muted ? beforeMute.current : 0);
-        }}
+        onClick={() => change(muted ? beforeMute.current : 0)}
         data-testid="mute"
       >
         {muted ? <MutedIcon /> : <VolumeIcon />}

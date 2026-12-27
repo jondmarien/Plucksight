@@ -155,7 +155,10 @@ test("the sound starts quietly, and the song keeps the volume of the preview", a
   expect(await heard()).toBe(0);
   await page.getByTestId("mute").click();
   expect(await heard()).toBe(0.25);
+  // Down to nothing with the slider itself, and back.
   await volume.fill("0.6");
+  await volume.fill("0");
+  await page.getByTestId("mute").click();
   expect(await heard()).toBe(0.6);
   await page.getByTestId("open-demo-song").click();
   await expect(volume).toHaveValue("0.6");
@@ -166,6 +169,31 @@ test("on a phone the song can be turned up as well", async ({ page }) => {
   await openSong(page);
   await expect(page.getByTestId("volume")).toHaveValue("0.25");
   await expect(page.getByTestId("volume")).toBeVisible();
+});
+
+test("where only the device sets the volume, the clicks are as loud as the recording", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, "volume", { get: () => 1, set() {} });
+    const own = Object.getOwnPropertyDescriptor(AudioParam.prototype, "value")!;
+    const levels: number[] = [];
+    Object.assign(window, { levels });
+    Object.defineProperty(AudioParam.prototype, "value", {
+      ...own,
+      set(level: number) {
+        levels.push(level);
+        own.set!.call(this, level);
+      },
+    });
+  });
+  await openSong(page);
+  await expect(page.getByTestId("volume")).toHaveCount(0);
+  await page.getByTestId("metronome").click();
+  await page.getByTestId("play").click();
+  const levels = () => page.evaluate(() => (window as unknown as { levels: number[] }).levels);
+  await expect.poll(levels).toContain(1);
+  expect(await levels()).not.toContain(0.25);
 });
 
 test("the footer leads to the app, and is not on the song", async ({ page }) => {
