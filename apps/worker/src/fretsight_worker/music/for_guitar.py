@@ -6,12 +6,13 @@ It is an arrangement: nobody played it like this, and its name says so.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import replace
 
 from fretsight_worker.contracts import Bar, ChordEvent
+from fretsight_worker.music.tab import written_length
 from fretsight_worker.music.theory import parse_chord
-from fretsight_worker.music.timeline import bar_starts
+from fretsight_worker.music.timeline import bar_starts, bar_ticks
 from fretsight_worker.types import BeatGrid, GridNote, RawNote
 
 ARRANGED = "Arranged for guitar"
@@ -26,8 +27,9 @@ _BEATS = 4
 _LOW, _HIGH = 52, 76
 """E3 to E5: room for a bass below, and no higher than the twelfth fret."""
 _LOWEST_BASS = 40
-_BASS_CONFIDENCE = 0.5
-"""Less than most notes that were heard, so the hand gives up the bass first."""
+_BASS_CONFIDENCE = 0.0
+"""Nobody heard this note. The hand holds on to the lowest note of a chord, so only the least
+weight makes it give up this bass before a note that was clearly heard."""
 
 
 def coverage(notes: Sequence[RawNote], grid: BeatGrid, duration_ms: float) -> float:
@@ -35,6 +37,15 @@ def coverage(notes: Sequence[RawNote], grid: BeatGrid, duration_ms: float) -> fl
     lines = grid.beats_ms[::_BEATS] if len(grid.beats_ms) > _BEATS else []
     if not lines:
         lines = [i * 2000.0 for i in range(max(1, round(duration_ms / 2000)))]
+    elif len(lines) > 1:
+        # The beats can start late, after an intro of one instrument, and stop early.
+        step = lines[1] - lines[0]
+        while lines[0] >= step / 2:
+            lines.insert(0, max(0.0, lines[0] - step))
+        lines[0] = 0.0
+        step = lines[-1] - lines[-2]
+        while duration_ms - lines[-1] >= 1.5 * step:
+            lines.append(lines[-1] + step)
     ends = [*lines[1:], duration_ms]
     starts = sorted(note.start_ms for note in notes if note.confidence >= _SURE)
     filled = sum(
@@ -68,12 +79,27 @@ def with_bass(
         for note in notes
         if note.midi < _LOW
     ]
-    added = []
+    basses = []
     for event in chords:
         chord = parse_chord(event.symbol)
         at = starts[event.bar] + event.tick
         if chord is None or any(start <= at < end for start, end in low):
             continue
         midi = _LOWEST_BASS + (chord.bass - _LOWEST_BASS) % 12
-        added.append(GridNote(event.bar, event.tick, event.durationTicks, midi, _BASS_CONFIDENCE))
-    return sorted([*notes, *added], key=lambda note: (note.bar, note.tick, note.midi))
+        basses.append(GridNote(event.bar, event.tick, event.durationTicks, midi, _BASS_CONFIDENCE))
+    onsets = {(note.bar, note.tick) for note in (*notes, *basses)}
+    basses = [_keep_rest(bass, notes, onsets, bars[bass.bar]) for bass in basses]
+    return sorted([*notes, *basses], key=lambda note: (note.bar, note.tick, note.midi))
+
+
+def _keep_rest(
+    bass: GridNote, notes: Sequence[GridNote], onsets: Set[tuple[int, int]], bar: Bar
+) -> GridNote:
+    """All notes of a beat in a tab share one length, so a long bass would hold a short melody
+    note through its rest. Where a rest follows, the bass ends with the melody."""
+    together = [n.duration_ticks for n in notes if (n.bar, n.tick) == (bass.bar, bass.tick)]
+    later = [tick for index, tick in onsets if index == bass.bar and tick > bass.tick]
+    space = min(later, default=bar_ticks(bar)) - bass.tick
+    if not together or written_length(max(together), space) == space:
+        return bass
+    return replace(bass, duration_ticks=min(bass.duration_ticks, max(together)))

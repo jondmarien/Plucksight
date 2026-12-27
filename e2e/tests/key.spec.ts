@@ -20,6 +20,20 @@ test("a song can be written in another key, chosen by its name", async ({ songPa
   await expect(page.getByTestId("transpose")).toContainText("None");
 });
 
+test("the recorded key can be chosen again from an octave away", async ({ songPage: page }) => {
+  await page.getByTestId("open-tuning").click();
+  const key = page.getByTestId("play-in");
+  for (const [step, name] of [
+    ["transpose-more", "A major, an octave up"],
+    ["transpose-less", "A major, an octave down"],
+  ] as const) {
+    for (let i = 0; i < 12; i++) await page.getByTestId(step).click();
+    await expect(key.locator("option:checked")).toHaveText(name);
+    await key.selectOption("A major, as recorded");
+    await expect(page.getByTestId("transpose")).toContainText("None");
+  }
+});
+
 test("a key that was found wrong can be corrected, undone and kept", async ({ songPage: page }) => {
   const facts = page.getByTestId("open-about");
   const chords = await page.getByTestId("chord-chart").innerText();

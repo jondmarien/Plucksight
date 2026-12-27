@@ -60,6 +60,7 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
   const chosen = TUNING_PRESETS.find((p) => p.id === preset);
   const key = keyAt(song, transpose);
   const recordedKey = keyAt(song, 0);
+  const octave = Math.abs(transpose) === 12;
   const unchanged =
     capo === song.capo &&
     transpose === song.transpose &&
@@ -170,11 +171,17 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
               <select
                 id="play-in"
                 className="input"
-                value={key.tonic}
+                value={octave ? "octave" : key.tonic}
                 onChange={(event) => setTranspose(transposeTo(song, event.target.value))}
                 aria-describedby="transpose-note"
                 data-testid="play-in"
               >
+                {/* The same key, so without its own option the recorded one could not be chosen. */}
+                {octave ? (
+                  <option value="octave">
+                    {keyName(key)}, an octave {transpose > 0 ? "up" : "down"}
+                  </option>
+                ) : null}
                 {keysOf(key.mode).map((option) => (
                   <option key={option.tonic} value={option.tonic}>
                     {keyName(option)}
