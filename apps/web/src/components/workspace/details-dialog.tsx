@@ -1,14 +1,22 @@
 import type { Edit } from "@fretsight/schema";
+import { DEMO } from "../../lib/demo.ts";
 import { formText } from "../../lib/forms.ts";
 import { keyAt, keyFrom, keyName, keysOf } from "../../lib/keys.ts";
 import { isMadeForGuitar } from "../../lib/original.ts";
+import { madeWithText } from "../../lib/version.ts";
 import { AstraReport } from "./astra-report.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Field } from "../ui/field.tsx";
 import { useWorkspace } from "./context.ts";
 
+interface DetailsDialogProps {
+  onClose: () => void;
+  /** Asks whether to work out the whole song again. */
+  onRedo: () => void;
+}
+
 /** What there is to know about the song, and the names that can be changed. */
-export function DetailsDialog({ onClose }: { onClose: () => void }) {
+export function DetailsDialog({ onClose, onRedo }: DetailsDialogProps) {
   const { song, queue, detail } = useWorkspace();
   // In the spelling of the list, whatever the song itself has.
   const known = keyAt(song, song.transpose);
@@ -113,6 +121,22 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
           Save
         </button>
       </form>
+      {DEMO ? null : (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <p className="text-sm text-soft" data-testid="made-with">
+            {madeWithText(detail.madeWith)}
+          </p>
+          <button
+            type="button"
+            className="btn"
+            disabled={detail.job !== null}
+            onClick={onRedo}
+            data-testid="details-redo"
+          >
+            Work it out again
+          </button>
+        </div>
+      )}
     </Dialog>
   );
 }

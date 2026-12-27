@@ -7,6 +7,7 @@ import { looksLikeYouTube } from "../../lib/forms.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import type { Given, UploadPromise } from "../library/promise-check.tsx";
 import { Field } from "../ui/field.tsx";
+import { useDuplicateCheck } from "./duplicate-check.tsx";
 
 export interface NewSongProps {
   promise: UploadPromise;
@@ -18,6 +19,7 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const client = useQueryClient();
+  const duplicates = useDuplicateCheck();
   const create = useMutation({
     mutationFn: ({ link, promise }: Given & { link: string }) =>
       api.createFromYouTube(link, promise),
@@ -34,14 +36,15 @@ export function FromYouTube({ config, promise, onCreated }: NewSongProps) {
           setProblem("That is not a link to a YouTube video.");
           return;
         }
-        const given = promise.use();
-        if (given)
-          create.mutate(
-            { link: url.trim(), ...given },
-            { onSuccess: (song) => onCreated(song.id) },
-          );
+        if (!promise.isGiven()) return;
+        const link = url.trim();
+        void duplicates.before({ link }, () => {
+          const given = promise.use();
+          if (given) create.mutate({ link, ...given }, { onSuccess: (song) => onCreated(song.id) });
+        });
       }}
     >
+      {duplicates.dialog}
       <Field
         label="YouTube link"
         type="url"

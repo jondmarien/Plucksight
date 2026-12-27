@@ -59,6 +59,9 @@ function Body({ song }: { song: SongDetail }) {
       <JobProgress job={song.job} />
       <p className="text-soft">
         This takes a few minutes. You can leave, it goes on without you and shows up in your songs.
+        {song.analysis
+          ? " Until the new tab is ready the old one is kept, in case this fails."
+          : ""}
       </p>
     </>
   );

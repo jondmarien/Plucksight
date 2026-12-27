@@ -24,6 +24,10 @@ export function formatSigned(value: number): string {
   return value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`;
 }
 
+/** `26 Dec 2026`, the same everywhere. */
+export const formatDate = (at: number): string =>
+  new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 /** A file name that is legal on Windows, macOS and Linux. */
 export function safeFileName(title: string): string {
   const cleaned = title
@@ -36,9 +40,11 @@ export function safeFileName(title: string): string {
   return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(cleaned) ? `${cleaned} song` : cleaned;
 }
 
+export const fileStem = (name: string): string => name.replace(/\.[A-Za-z0-9]{1,5}$/, "");
+
 /** Title and channel names arrive with an extension or underscores from file pickers. */
 export function titleFromFileName(name: string): string {
-  const base = name.replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[_]+/g, " ");
+  const base = fileStem(name).replace(/[_]+/g, " ");
   return base.replace(/\s+/g, " ").trim().slice(0, 200) || "Untitled song";
 }
 

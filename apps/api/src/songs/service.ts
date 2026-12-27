@@ -95,6 +95,7 @@ export class SongService {
         title,
         source,
         sourceFile: file,
+        sourceBytes: this.deps.store.size(file),
       }),
     );
   }
@@ -107,25 +108,37 @@ export class SongService {
     this.deps.jobs.assertCapacity(this.deps.db, ownerId, "analyze", { pending: uploading, songId });
   }
 
-  assertCanAttachAudio(ownerId: string, id: string, uploading: number): void {
-    const { db } = this.deps;
-    db.transaction((tx) => this.#attachKind(tx, this.#owned(tx, ownerId, id)));
+  assertCanAttachAudio(
+    ownerId: string,
+    id: string,
+    uploading: number,
+    { redo = false } = {},
+  ): void {
+    this.deps.db.transaction((tx) => {
+      const row = this.#owned(tx, ownerId, id);
+      if (redo) this.#assertCanRedo(tx, row);
+      else this.#attachKind(tx, row);
+    });
     this.assertCanUpload(ownerId, uploading, id);
   }
 
+  /** `redo` works out the whole song from the new audio, and not only its tracks. */
   async attachAudio(
     ownerId: string,
     id: string,
     file: string,
     promise: Promised | null,
+    { redo = false } = {},
   ): Promise<SongDetail> {
     const { db, store, jobs, now } = this.deps;
     const { detail, replaced } = await this.#keepingFile(file, () =>
       writeTransaction(db, (tx) => {
         const row = this.#owned(tx, ownerId, id);
-        const kind = this.#attachKind(tx, row);
+        const kind = redo ? "analyze" : this.#attachKind(tx, row);
+        if (redo) this.#assertCanRedo(tx, row);
         this.#update(tx, id, {
           sourceFile: file,
+          sourceBytes: store.size(file),
           mediaExpiresAt: this.#mediaExpiry(tx, ownerId),
           audioRemoved: false,
         });
@@ -188,6 +201,26 @@ export class SongService {
       if (!row.sourceFile && !config.ytdlpEnabled)
         throw new HttpError(409, YTDLP_DISABLED.errorCode, YTDLP_DISABLED.errorMessage);
       this.#startJob(tx, row, row.status === "ready" ? "separate" : "analyze");
+      return this.#detail(tx, this.#owned(tx, ownerId, id));
+    });
+    jobs.announce();
+    return detail;
+  }
+
+  /**
+   * Works out a finished song from the start, as if it were new. The old tab stays until the new one
+   * is there, and comes back if that fails. Title, artist, loops and practice time are not touched.
+   */
+  redo(ownerId: string, id: string): SongDetail {
+    const { db, config, jobs } = this.deps;
+    const detail = writeTransaction(db, (tx) => {
+      const row = this.#owned(tx, ownerId, id);
+      this.#assertCanRedo(tx, row);
+      const isStored =
+        row.sourceFile !== null || this.#tracks(tx, id).some(({ kind }) => kind === "original");
+      if (!isStored && !(row.youtubeId && config.ytdlpEnabled))
+        throw new HttpError(409, "audio_expired", "The audio is no longer stored. Add it again.");
+      this.#startJob(tx, row, "analyze");
       return this.#detail(tx, this.#owned(tx, ownerId, id));
     });
     jobs.announce();
@@ -297,6 +330,12 @@ export class SongService {
     return row.status === "ready" ? "separate" : "analyze";
   }
 
+  #assertCanRedo(tx: Tx, row: SongRow): void {
+    if (this.#jobKinds(tx, row.id).length > 0)
+      throw conflict("This song is already being worked on.");
+    if (row.status !== "ready") throw conflict("This song has no tab to replace yet.");
+  }
+
   #startJob(tx: Tx, row: SongRow, kind: "analyze" | "separate"): void {
     this.#update(tx, row.id, {
       ...NO_ERROR,
@@ -307,6 +346,8 @@ export class SongService {
 
   #analysis(row: SongRow, revision: number): SongAnalysis {
     if (!row.analysis) throw conflict("This song has not been analyzed yet.");
+    // A change to a tab that is about to be replaced would be lost without a word.
+    if (row.status !== "ready") throw conflict("This song is being worked out again.");
     if (row.revision !== revision) throw stale(row.revision);
     return row.analysis;
   }

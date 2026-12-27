@@ -9,8 +9,23 @@ defaults: { run: { shell: bash } }
 env: { REGISTRY: ghcr.io/jondmarien }
 
 jobs:
+  version:
+    name: The tag is the version the app gives itself
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Every song keeps it. A test makes sure that all parts of the project have the same one.
+      - run: |
+          version=$(jq -r .version apps/web/package.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the app says $version. Change the version first, see HANDOFF.md."
+            exit 1
+          fi
+
   build:
     name: ${{ matrix.image.name }} (${{ matrix.machine.arch }})
+    needs: version
     permissions: { contents: read, packages: write }
     runs-on: ${{ matrix.machine.runner }}
     timeout-minutes: 45

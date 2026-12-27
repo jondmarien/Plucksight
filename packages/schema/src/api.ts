@@ -2,6 +2,7 @@ import { z } from "zod";
 import { EditSchema, RearrangeRequestSchema } from "./edits.ts";
 import { EndpointSchema, EndpointUrlSchema } from "./endpoint.ts";
 import { ArrangementIdSchema, SongAnalysisSchema } from "./song.ts";
+import { VIDEO_ID } from "./youtube.ts";
 
 export const SongStatusSchema = z.enum(["queued", "processing", "ready", "failed", "needs_audio"]);
 export const SourceKindSchema = z.enum(["youtube", "upload", "recording"]);
@@ -63,7 +64,7 @@ export const ApiErrorSchema = z.object({
 });
 
 export const YouTubeInfoSchema = z.object({
-  videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+  videoId: z.string().regex(VIDEO_ID),
   title: z.string(),
   channel: z.string(),
 });
@@ -94,6 +95,10 @@ export const SongSummarySchema = z.object({
   durationMs: z.number().nullable(),
   error: z.object({ code: ErrorCodeSchema, message: z.string() }).nullable(),
   job: JobViewSchema.nullable(),
+  /** Version of Plucksight that worked out the tab. Null if it was not kept yet, up to 0.1.3. */
+  madeWith: z.string().nullable(),
+  /** Size of the last file that was sent for it. Null without one, and up to 0.1.3. */
+  sourceBytes: z.int().nullable(),
   createdAt: z.int(),
   updatedAt: z.int(),
 });

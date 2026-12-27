@@ -1,5 +1,6 @@
 import {
   CreateYouTubeSongSchema,
+  extractVideoId,
   LyricsSchema,
   PatchSongSchema,
   RearrangeSongSchema,
@@ -25,7 +26,7 @@ import {
   noContent,
 } from "../router.ts";
 import type { RateLimiter } from "../security.ts";
-import { cleanText, extractVideoId, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
+import { cleanText, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
 import { requirePromise } from "./promises.ts";
 import type { SongService } from "./service.ts";
 
@@ -40,6 +41,8 @@ const UploadQuery = z.object({
   source: z.enum(["upload", "recording"]).default("upload"),
   ...PromiseQuery.shape,
 });
+/** With `redo` the tab is worked out again too, and not only the tracks. */
+const AudioQuery = PromiseQuery.extend({ redo: z.literal("true").optional() });
 const DEFAULT_TITLE = { upload: "Untitled song", recording: "Untitled recording" };
 
 const songResponse = json(SongDetailSchema, "The song.");
@@ -82,7 +85,7 @@ const uploadRoute = createRoute({
 const audioRoute = createRoute({
   method: "put",
   path: "/{id}/audio",
-  request: { params: IdParam, query: PromiseQuery, body: rawBody },
+  request: { params: IdParam, query: AudioQuery, body: rawBody },
   responses: { 200: songResponse, ...errors },
 });
 const patchRoute = createRoute({
@@ -104,6 +107,12 @@ const retryRoute = createRoute({
   path: "/{id}/retry",
   request: { params: IdParam },
   responses: { 200: songResponse, ...errors },
+});
+const redoRoute = createRoute({
+  method: "post",
+  path: "/{id}/redo",
+  request: { params: IdParam },
+  responses: { 202: songResponse, ...errors },
 });
 const deleteRoute = createRoute({
   method: "delete",
@@ -181,12 +190,14 @@ export function songRoutes(deps: SongRoutesDeps) {
     })
     .openapi(audioRoute, async (c) => {
       const { id } = c.req.valid("param");
-      const promised = promiseFrom(Number(c.req.valid("query").promise));
+      const { promise, redo } = c.req.valid("query");
+      const promised = promiseFrom(Number(promise));
+      const options = { redo: redo === "true" };
       const userId = c.var.user.id;
       const file = await receiveFile(c, (uploading) =>
-        songs.assertCanAttachAudio(userId, id, uploading),
+        songs.assertCanAttachAudio(userId, id, uploading, options),
       );
-      return c.json(await songs.attachAudio(userId, id, file, promised), 200);
+      return c.json(await songs.attachAudio(userId, id, file, promised, options), 200);
     })
     .openapi(patchRoute, (c) => {
       const { revision, edits } = c.req.valid("json");
@@ -198,6 +209,7 @@ export function songRoutes(deps: SongRoutesDeps) {
       return c.json(songs.rearrange(c.var.user.id, id, revision, request), 202);
     })
     .openapi(retryRoute, (c) => c.json(songs.retry(c.var.user.id, c.req.valid("param").id), 200))
+    .openapi(redoRoute, (c) => c.json(songs.redo(c.var.user.id, c.req.valid("param").id), 202))
     .openapi(deleteRoute, async (c) => {
       await songs.delete(c.var.user.id, c.req.valid("param").id);
       return c.body(null, 204);

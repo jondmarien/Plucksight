@@ -168,13 +168,10 @@ export class JobService {
   sourceFile(lease: LeaseCredentials): string {
     return writeTransaction(this.deps.db, (tx) => {
       const current = this.#renew(tx, lease);
-      const row = tx
-        .select({ file: song.sourceFile })
-        .from(song)
-        .where(eq(song.id, current.songId))
-        .get();
-      if (!row?.file) throw new HttpError(404, "not_found", "This job has no source file.");
-      return row.file;
+      const file =
+        this.#song(tx, current.songId).sourceFile ?? this.#storedRecording(tx, current)?.file;
+      if (!file) throw new HttpError(404, "not_found", "This job has no source file.");
+      return file;
     });
   }
 
@@ -336,7 +333,8 @@ export class JobService {
   #start(tx: Tx, row: JobRow, target: SongRow): Lease | null {
     const { config } = this.deps;
     const isRearrange = row.kind === "rearrange";
-    if (!isRearrange && !target.sourceFile && !(target.youtubeId && config.ytdlpEnabled)) {
+    const hasFile = target.sourceFile !== null || this.#storedRecording(tx, row) !== undefined;
+    if (!isRearrange && !hasFile && !(target.youtubeId && config.ytdlpEnabled)) {
       this.#giveUp(tx, row, YTDLP_DISABLED.errorCode, YTDLP_DISABLED.errorMessage);
       return null;
     }
@@ -365,7 +363,7 @@ export class JobService {
       maxDurationMs: config.maxDurationMs,
       source: isRearrange
         ? null
-        : target.sourceFile || !target.youtubeId
+        : hasFile || !target.youtubeId
           ? { type: "file" }
           : { type: "youtube", videoId: target.youtubeId },
       rearrange:
@@ -376,6 +374,13 @@ export class JobService {
             }
           : null,
     };
+  }
+
+  /** What a finished song is worked out from again, unless there is a newer file. */
+  #storedRecording(tx: Tx, { songId, kind }: JobRow) {
+    if (kind !== "analyze") return undefined;
+    const slot = and(eq(track.songId, songId), eq(track.kind, "original"));
+    return tx.select().from(track).where(slot).get();
   }
 
   #leaseEnd(): number {
@@ -431,8 +436,10 @@ export class JobService {
   #giveUp(tx: Tx, current: JobRow, errorCode: ErrorCode, errorMessage: string): string[] {
     const staged = this.#dropStaged(tx, current.id);
     tx.delete(job).where(eq(job.id, current.id)).run();
-    // The other kinds work on a song that is ready, and it stays usable when they fail.
-    const status = NEEDS_AUDIO.has(errorCode) ? "needs_audio" : "failed";
+    // The other kinds work on a song that is ready, and it stays usable when they fail. So does a song
+    // that was worked out again: it still has its old tab.
+    const hasTab = this.#song(tx, current.songId).analysis !== null;
+    const status = hasTab ? "ready" : NEEDS_AUDIO.has(errorCode) ? "needs_audio" : "failed";
     this.#touchSong(tx, current.songId, {
       errorCode,
       errorMessage,
@@ -457,16 +464,24 @@ export class JobService {
     // Tracks are all that `separate` makes, and the swap below would delete the ones there are.
     if (current.kind === "separate" && staged.length === 0)
       throw new HttpError(400, "invalid_request", "A separate job must send tracks.");
+    // The recording this was worked out from stays. The new copy of it is one more lossy encoding.
+    const kept = target.sourceFile ? undefined : this.#storedRecording(tx, current);
     const old = tx.delete(track).where(eq(track.songId, target.id)).returning().all();
-    for (const { kind, file } of staged)
-      tx.insert(track).values({ songId: target.id, kind, file, createdAt: now() }).run();
+    const next = staged.map(({ kind, file }) =>
+      kept && kind === "original" ? kept : { songId: target.id, kind, file, createdAt: now() },
+    );
+    for (const row of next) tx.insert(track).values(row).run();
+    const used = new Set(next.map(({ file }) => file));
     this.#touchSong(tx, target.id, {
       sourceFile: null,
       mediaExpiresAt:
         staged.length > 0 ? mediaExpiry(tx, target.ownerId, now(), config.mediaTtlHours) : null,
       ...(staged.length > 0 ? { audioRemoved: false } : {}),
     });
-    return [...old.map((row) => row.file), ...(target.sourceFile ? [target.sourceFile] : [])];
+    return [
+      ...[...old, ...staged].map(({ file }) => file).filter((file) => !used.has(file)),
+      ...(target.sourceFile ? [target.sourceFile] : []),
+    ];
   }
 
   #hiddenAfter(current: JobRow, target: SongRow, analysis: SongAnalysis): HiddenNote[] | null {
@@ -491,6 +506,8 @@ export class JobService {
         durationMs: analysis.durationMs,
         revision: target.revision + 1,
       }),
+      ...(analysis &&
+        current.kind === "analyze" && { madeWith: analysis.provenance.workerVersion }),
     });
   }
 }

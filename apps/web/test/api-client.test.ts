@@ -14,6 +14,8 @@ const detail = {
   durationMs: 41_250,
   error: null,
   job: null,
+  madeWith: null,
+  sourceBytes: null,
   createdAt: 1,
   updatedAt: 1,
   revision: 3,

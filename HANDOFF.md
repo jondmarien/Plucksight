@@ -24,6 +24,11 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
 | Test the whole app and polish it | Not started, best after the others | |
 
+**About working out a song again** (`SongService.redo`), for whoever changes the jobs:
+- It is a normal `analyze` job on a song that has a tab. Without a newer file the worker gets the stored `original` track, and that track is kept, so it is not encoded once more each time.
+- While it runs, the song is `queued` or `processing` and takes no edits. If it fails, the song is `ready` again with the old tab. Only Plucky's tips for the old tab are lost.
+- The check for songs that are there already is in the browser (`lib/duplicates.ts`): the id of the video, the size of the file, then the name. It only asks. Songs from before 0.1.4 have no size, so those are found by name.
+
 Triplets and techniques both change the coach, so expect conflicts there.
 
 **About an own AI** ([50](https://github.com/jondmarien/Plucksight/pull/50)), for whoever changes the coach:
@@ -133,6 +138,8 @@ Apple GPUs, a real YouTube embed in the player, Firefox, Safari, real phones, Mo
 2. Triplets, techniques and graphics cards from AMD and Intel are in [Open tasks](#open-tasks) now.
 
 ## Releases
+**Right after a release, raise the version** in the five `package.json` files and in `apps/worker/pyproject.toml`, then run `bun install` and `uv lock`. Every song keeps the version that made it, and up to `v0.1.3` that was always `0.1.0`. A test checks that all of them are the same, and the release stops if the tag is another one.
+
 Make a release with a new tag, such as `v0.1.0`, on GitHub. Cloud sessions of agents may not, so Jon does it. `.github/workflows/release.yml` then builds both images for Intel and ARM and publishes them at `ghcr.io/jondmarien/plucksight` and `plucksight-worker`. People install them with the `setup` command (`apps/api/src/install.ts`), which copies `docker/compose.images.yaml`. A test keeps that file the same as `compose.yaml`.
 - **The images have no `yt-dlp`.** It brings `mutagen`, which is under the GPL, and downloads are off anyway. ffmpeg stays, and the image says where its source code is.
 - **These images are CPU only.** An NVIDIA card needs path 2 of the README (without Docker) or path 3 (images built with `DEVICE=cuda`). Docker on a Mac cannot use the Apple GPU at all.

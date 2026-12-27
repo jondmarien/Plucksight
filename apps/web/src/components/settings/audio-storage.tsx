@@ -82,11 +82,15 @@ function SongRow({ song, user }: { song: StoredSong; user: UserView }) {
   const [asking, setAsking] = useState(false);
   return (
     <li data-testid="stored-song">
-      <span className="min-w-0 flex-1 truncate">
-        {song.title}
-        {song.artist ? <span className="text-soft">, {song.artist}</span> : null}
-      </span>
-      <span className="text-sm text-soft tabular-nums">{formatBytes(song.bytes)}</span>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <p data-testid="stored-title">{song.title}</p>
+        {song.artist ? (
+          <p className="text-sm text-soft" data-testid="stored-artist">
+            {song.artist}
+          </p>
+        ) : null}
+      </div>
+      <span className="shrink-0 text-sm text-soft tabular-nums">{formatBytes(song.bytes)}</span>
       <button
         type="button"
         className="btn"

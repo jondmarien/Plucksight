@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { tempoAt } from "../../lib/player/tempo.ts";
+import { DEMO } from "../../lib/demo.ts";
 import { capoText } from "../../lib/tuning.ts";
 import { useStore } from "../../lib/use-store.ts";
 import {
@@ -8,12 +9,13 @@ import {
   ExportIcon,
   KeyboardIcon,
   PencilIcon,
+  RedoSongIcon,
   TuningIcon,
 } from "../ui/icons.tsx";
 import { ThemeButton } from "../ui/theme-button.tsx";
 import { useWorkspace } from "./context.ts";
 
-export type OpenDialog = "tuning" | "export" | "help" | "details" | "shapes";
+export type OpenDialog = "tuning" | "export" | "help" | "details" | "shapes" | "redo";
 
 interface WorkspaceHeaderProps {
   onOpen: (dialog: OpenDialog) => void;
@@ -28,7 +30,7 @@ const DECIDE_FIRST = "Accept or discard the preview first";
 
 export function WorkspaceHeader(props: WorkspaceHeaderProps) {
   const { onOpen, onToggleEdit, coachOpen, coachHasNews, onToggleCoach } = props;
-  const { player, song, editing, preview } = useWorkspace();
+  const { player, song, editing, preview, detail } = useWorkspace();
   const rate = useStore(player.state, (state) => state.rate);
   const { bpm, change } = tempoAt(song.tempoBpm, rate);
   const isPreviewing = preview !== null;
@@ -108,6 +110,20 @@ export function WorkspaceHeader(props: WorkspaceHeaderProps) {
         >
           <ExportIcon />
         </button>
+        {/* On a phone there is no room for it. "About this song" has it too. */}
+        {DEMO ? null : (
+          <button
+            type="button"
+            className="btn btn-quiet btn-square max-sm:hidden"
+            aria-label="Work this song out again"
+            title={isPreviewing ? DECIDE_FIRST : "Work this song out again"}
+            disabled={isPreviewing || detail.job !== null}
+            onClick={() => onOpen("redo")}
+            data-testid="open-redo"
+          >
+            <RedoSongIcon />
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-quiet btn-square max-sm:hidden"

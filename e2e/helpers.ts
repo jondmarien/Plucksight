@@ -68,7 +68,14 @@ export async function upload(
     .locator("input[type=file]")
     .first()
     .setInputFiles({ name, mimeType: "audio/wav", buffer });
-  await page.waitForURL(/\/songs\//);
+  // The tests of one process share an account, so the same song is often there already.
+  const again = page.getByTestId("add-duplicate");
+  await expect
+    .poll(async () => {
+      if (await again.isVisible()) await again.click();
+      return page.url();
+    })
+    .toMatch(/\/songs\//);
 }
 
 /** The worker takes one song at a time, so on a slow computer a new one waits for the other tests'. */

@@ -26,7 +26,10 @@ function remember(client: QueryClient, song: SongDetail): void {
 export function useAttachAudio(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, ...options }: UploadOptions & { file: Blob; promise?: Promised }) =>
+    mutationFn: ({
+      file,
+      ...options
+    }: UploadOptions & { file: Blob; promise?: Promised; redo?: boolean }) =>
       api.attachAudio(id, file, options),
     onSuccess: (song) => remember(client, song),
   });
@@ -37,6 +40,16 @@ export function useRetrySong(id: string) {
   return useMutation({
     mutationFn: () => api.retry(id),
     onSuccess: (song) => remember(client, song),
+  });
+}
+
+export function useRedoSong(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.redo(id),
+    onSuccess: (song) => remember(client, song),
+    // Refused because something else happened to the song. The newest one shows what.
+    onError: () => client.invalidateQueries({ queryKey: songKey(id) }),
   });
 }
 
