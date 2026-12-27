@@ -71,6 +71,16 @@ def test_a_song_is_read_from_where_the_whole_band_plays(folder: Path) -> None:
     assert excerpt.stem == folder / "audio" / "0001_guitar.wav"
 
 
+def test_a_bar_that_two_parts_write_down_counts_once(folder: Path) -> None:
+    # As in song 0936: the first part goes on for a bar that the second one starts with.
+    rows = "\n6.000001,1,1,'Amin'\n8.000001,1,2,'Amin'\n10.0,2,1,'Cmaj'\n"
+    beats = folder / "labels" / "0001_beatinfo.arff"
+    beats.write_text(BEATS.rstrip() + rows, encoding="utf-8")
+    excerpt = aam.load(folder, "0001")
+    assert excerpt.beats == pytest.approx([0, 1, 2, 4, 6])
+    assert excerpt.chord_labels == ["F#:min", "F#:min", "A:min", "A:min"]
+
+
 def test_the_guitars_are_mixed_and_cut(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     soundfile = pytest.importorskip("soundfile", reason="comes with the models")
     rate = 8000

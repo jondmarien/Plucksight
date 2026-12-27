@@ -36,6 +36,7 @@ BASE_URL = "https://zenodo.org/records/5794629/files"
 
 GUITARS = ("AcousticGuitar", "ElectricGuitarClean", "ElectricGuitarCrunch", "ElectricGuitarLead")
 _CHORD_GUITARS = GUITARS[:3]
+_SAME_BEAT = 0.01
 _CHORD = re.compile(r"([A-G][#b]?)(\w+)")
 
 
@@ -85,7 +86,7 @@ def load(folder: Path, name: str) -> Excerpt:
         if instrument != "Drums"
     }
     playing = [parts[guitar] for guitar in GUITARS if parts.get(guitar)]
-    rows = _rows(folder, name, "beatinfo")
+    rows = _beats(folder, name)
     times = [float(row[0]) for row in rows]
     chords = (
         (start, end, _harte(row[3]))
@@ -134,6 +135,16 @@ def _full_band(folder: Path, name: str) -> float | None:
         if any(g in playing for g in _CHORD_GUITARS) and all(k in instruments for k in kinds):
             return float(start)
     return None
+
+
+def _beats(folder: Path, name: str) -> list[list[str]]:
+    """Some parts of a song write down one bar too many, which the next part has as well."""
+    beats: list[list[str]] = []
+    for row in _rows(folder, name, "beatinfo"):
+        while beats and float(row[0]) < float(beats[-1][0]) + _SAME_BEAT:
+            beats.pop()
+        beats.append(row)
+    return beats
 
 
 def _notes(folder: Path, name: str) -> dict[str, list[LabelledNote]]:
