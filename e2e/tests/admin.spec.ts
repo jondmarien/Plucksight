@@ -61,6 +61,37 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
   await expect(page.getByTestId("loop-to-value")).toHaveText("4");
 });
 
+test("a long title in the storage list hides neither itself nor the artist", async ({ page }) => {
+  await signUp(page);
+  await expect(page.getByTestId("library-empty")).toBeVisible();
+  await makeAdmin(page);
+  await upload(page);
+  await scoreReady(page);
+  const artist = "The Lanterns of the Quiet Harbour";
+  await page.route(/\/api\/storage$/, async (route) => {
+    const response = await route.fetch();
+    const users = (await response.json()) as { songs: object[] }[];
+    const title =
+      "Porch Light and Other Songs for a Long Evening (Remastered 2022, Extended Version)";
+    for (const user of users) user.songs = user.songs.map((song) => ({ ...song, title, artist }));
+    await route.fulfill({ response, json: users });
+  });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/settings");
+    const row = page.getByTestId("stored-song").first();
+    await page.getByTestId("storage-user").filter({ has: row }).first().locator("summary").click();
+    const [title, name] = [row.getByTestId("stored-title"), row.getByTestId("stored-artist")];
+    for (const text of [title, name])
+      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const [above, below] = [await title.boundingBox(), await name.boundingBox()];
+    expect(below!.y).toBeGreaterThanOrEqual(above!.y + above!.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+});
+
 test("somebody else sees neither the invites nor the storage", async ({ page, browser }) => {
   // The very first account is the admin, so this one has to come second.
   const context = await browser.newContext();

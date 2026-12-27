@@ -62,4 +62,6 @@ test("a song that is there already is noticed before it is sent", async ({ playe
   await choose("Copper Kettle.wav", buffer);
   await page.getByTestId("add-duplicate").click();
   await page.waitForURL((url) => url.pathname.startsWith("/songs/") && url.href !== first);
+  // Only a few songs can be in progress at a time, and the next test needs one of those places.
+  await scoreReady(page);
 });
