@@ -48,7 +48,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
             <dt className="font-semibold">What stays</dt>
             <dd>
               Title, artist, the recording and your practice time. Saved loops stay at the same bar
-              numbers.
+              numbers, and one that ends after the new tab does is hidden.
             </dd>
           </div>
         </dl>

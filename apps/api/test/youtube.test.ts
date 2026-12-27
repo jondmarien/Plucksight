@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { extractVideoId, fetchYouTubeInfo } from "../src/youtube.ts";
+import { extractVideoId } from "@fretsight/schema";
+import { fetchYouTubeInfo } from "../src/youtube.ts";
 import { createHarness, VIDEO_ID } from "./harness.ts";
 
 test.each([

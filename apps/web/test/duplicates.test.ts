@@ -19,7 +19,7 @@ const song = (values: Partial<SongSummary>): SongSummary => ({
   ...values,
 });
 const video = { videoId: "dQw4w9WgXcQ", title: "Porch Light (Official Video)", channel: "Demo" };
-const file = (title: string, bytes = 1000) => ({ title, bytes });
+const file = (name: string, bytes = 1000) => ({ fileName: `${name}.mp3`, bytes });
 
 describe("the plain name of a song", () => {
   test("leaves out what says nothing about which song it is", () => {
@@ -31,6 +31,10 @@ describe("the plain name of a song", () => {
       "Porch Light [Official Music Video] HD",
       "Porch Light (Lyrics)",
       "Porch Light - Official Lyric Video",
+      "Porch Light | Official Audio",
+      "Porch Light Official Music Video HD",
+      "01 Porch Light",
+      "01_Porch_Light_(Official_Video)",
     ])
       expect(plainName(name)).toBe("porch light");
     expect(plainName("Caf\u00e9 Don\u2019t")).toBe("cafe dont");
@@ -41,6 +45,9 @@ describe("the plain name of a song", () => {
     expect(plainName("7 Lanterns")).toBe("7 lanterns");
     expect(plainName("Video Star")).toBe("video star");
     expect(plainName("Music for a Porch")).toBe("music for a porch");
+    expect(plainName("Music for a Porch (Official Video)")).toBe("music for a porch");
+    expect(plainName("Porch Music")).toBe("porch music");
+    expect(plainName("Official Video")).toBe("official video");
     expect(plainName("\u6708\u306e\u6b4c")).toBe("\u6708\u306e\u6b4c");
   });
 });
@@ -55,6 +62,9 @@ describe("songs that are there already", () => {
     ])
       expect(findDuplicates(songs, { link })).toMatchObject([{ same: "video" }]);
     expect(findDuplicates(songs, { link: "https://youtu.be/aaaaaaaaaaa" })).toEqual([]);
+    // A mix that was started from the video, now at another one.
+    const mix = "https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDdQw4w9WgXcQ";
+    expect(findDuplicates(songs, { link: mix })).toEqual([]);
   });
 
   test("the same file is found by its size, whatever it is called now", () => {
@@ -70,6 +80,12 @@ describe("songs that are there already", () => {
     expect(findDuplicates([named], file("Someone Else - Porch Light"))).toEqual([]);
     const fromVideo = song({ title: "Our song", youtube: video });
     expect(findDuplicates([fromVideo], file("Porch Light"))).toHaveLength(1);
+  });
+
+  test("a number in front can be of the track or of the name", () => {
+    for (const name of ["01_Porch_Light", "7_Porch_Light", "01 Porch Light", "1. Porch Light"])
+      expect(findDuplicates([song({})], file(name))).toMatchObject([{ same: "name" }]);
+    expect(findDuplicates([song({ title: "7 Lanterns" })], file("7_Lanterns"))).toHaveLength(1);
   });
 
   test("the surest reason comes first", () => {

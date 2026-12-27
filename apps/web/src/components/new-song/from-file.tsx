@@ -28,7 +28,7 @@ export function FromFile({ config, promise, onCreated }: NewSongProps) {
   const take = (file: File): void => {
     if (!promise.isGiven()) return;
     const title = titleFromFileName(file.name);
-    void duplicates.before({ title, bytes: file.size }, () => {
+    void duplicates.before({ fileName: file.name, bytes: file.size }, () => {
       const given = promise.use();
       if (!given) return;
       setName(file.name);

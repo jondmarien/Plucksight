@@ -497,7 +497,7 @@ describe("working out a song again", () => {
     expect((await owner.song(id)).tracks).toHaveLength(2);
   });
 
-  test("loops that the new tab has no bars for go, the others stay", async () => {
+  test("loops stay, also those that the new tab has no bars for", async () => {
     const { owner, id } = await readySong(harness);
     const last = demoSong().bars.length;
     for (const [name, startBar, endBar] of [
@@ -515,7 +515,7 @@ describe("working out a song again", () => {
     const practice = (await (await owner.send("GET", `/api/songs/${id}/practice`)).json()) as {
       loops: { name: string }[];
     };
-    expect(practice.loops.map((loop) => loop.name)).toEqual(["Early"]);
+    expect(practice.loops.map((loop) => loop.name).toSorted()).toEqual(["Early", "Late"]);
   });
 });
 

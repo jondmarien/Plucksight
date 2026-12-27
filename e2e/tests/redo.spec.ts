@@ -54,7 +54,7 @@ test("a song that is there already is noticed before it is sent", async ({ playe
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(page.url()).toContain("/new");
 
-  await choose("01 - copper kettle (Official Audio).wav", toneWav(2.5));
+  await choose("01_copper_kettle_(Official_Audio).wav", toneWav(2.5));
   await expect(dialog).toContainText("Same name");
   await dialog.getByRole("link", { name: "Open it" }).click();
   await expect(page).toHaveURL(first);

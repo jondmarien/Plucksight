@@ -2,6 +2,7 @@ import { z } from "zod";
 import { EditSchema, RearrangeRequestSchema } from "./edits.ts";
 import { EndpointSchema, EndpointUrlSchema } from "./endpoint.ts";
 import { ArrangementIdSchema, SongAnalysisSchema } from "./song.ts";
+import { VIDEO_ID } from "./youtube.ts";
 
 export const SongStatusSchema = z.enum(["queued", "processing", "ready", "failed", "needs_audio"]);
 export const SourceKindSchema = z.enum(["youtube", "upload", "recording"]);
@@ -63,7 +64,7 @@ export const ApiErrorSchema = z.object({
 });
 
 export const YouTubeInfoSchema = z.object({
-  videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+  videoId: z.string().regex(VIDEO_ID),
   title: z.string(),
   channel: z.string(),
 });

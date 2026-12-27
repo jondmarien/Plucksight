@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ErrorCodeSchema, JobKindSchema, JobStageSchema } from "./api.ts";
 import { RearrangeRequestSchema } from "./edits.ts";
 import { CapoSchema, ChordSymbolSchema, SongAnalysisShape } from "./song.ts";
+import { VIDEO_ID } from "./youtube.ts";
 
 /**
  * Worker protocol, version 1. All routes are under `/worker/v1` and need
@@ -37,7 +38,7 @@ export const LeaseSchema = z
         z.strictObject({ type: z.literal("file") }),
         z.strictObject({
           type: z.literal("youtube"),
-          videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+          videoId: z.string().regex(VIDEO_ID),
         }),
       ])
       .nullable(),

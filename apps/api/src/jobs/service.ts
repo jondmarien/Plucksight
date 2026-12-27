@@ -12,10 +12,10 @@ import {
   type SongAnalysis,
   type TrackKind,
 } from "@fretsight/schema";
-import { and, asc, count, eq, gt, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { Config } from "../config.ts";
 import { type Db, type Tx, writeTransaction } from "../db/client.ts";
-import { job, practiceLoop, song, stagedTrack, track } from "../db/schema.ts";
+import { job, song, stagedTrack, track } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import type { Logger } from "../log.ts";
 import { mediaExpiry } from "../media/expiry.ts";
@@ -509,12 +509,5 @@ export class JobService {
       ...(analysis &&
         current.kind === "analyze" && { madeWith: analysis.provenance.workerVersion }),
     });
-    // The new tab can have fewer bars than the one these loops were made in.
-    if (analysis && current.kind === "analyze")
-      tx.delete(practiceLoop)
-        .where(
-          and(eq(practiceLoop.songId, target.id), gt(practiceLoop.endBar, analysis.bars.length)),
-        )
-        .run();
   }
 }

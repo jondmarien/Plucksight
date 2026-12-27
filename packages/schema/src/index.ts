@@ -5,3 +5,4 @@ export * from "./api.ts";
 export * from "./worker.ts";
 export * from "./practice.ts";
 export * from "./promise.ts";
+export * from "./youtube.ts";

@@ -1,5 +1,6 @@
 import {
   CreateYouTubeSongSchema,
+  extractVideoId,
   LyricsSchema,
   PatchSongSchema,
   RearrangeSongSchema,
@@ -25,7 +26,7 @@ import {
   noContent,
 } from "../router.ts";
 import type { RateLimiter } from "../security.ts";
-import { cleanText, extractVideoId, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
+import { cleanText, type FetchLike, fetchYouTubeInfo } from "../youtube.ts";
 import { requirePromise } from "./promises.ts";
 import type { SongService } from "./service.ts";
 
