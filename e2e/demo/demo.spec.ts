@@ -194,8 +194,10 @@ test("the real site counts visits, and says what is counted", async ({ browser, 
   await page.getByTestId("site-footer").getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByTestId("demo-privacy")).toBeInViewport();
   await expect(page.getByTestId("demo-privacy")).toContainText("Global Privacy Control");
-  // Once more from the page itself, and straight from another site.
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole("link", { name: "Back to the demo" }).click();
+  await expect(page.getByTestId("open-demo-song")).toBeVisible();
+  await expect(page.getByTestId("demo-privacy")).toHaveCount(0);
+  // Once more from the front page, and straight from another site.
   await page.getByTestId("site-footer").getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByTestId("demo-privacy")).toBeInViewport();
   await page.goto("about:blank");

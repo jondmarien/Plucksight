@@ -168,20 +168,6 @@
 .demo-repo {
   font-weight: 600;
 }
-.demo-privacy {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 44rem;
-  margin-top: 2.5rem;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
-}
-.demo-privacy h2 {
-  color: var(--ink);
-  font-family: var(--font-song);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
 @media (max-width: 950px) {
   .demo-home {
     max-width: 610px;

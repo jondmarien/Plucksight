@@ -8,15 +8,15 @@ import { ErrorScreen } from "../../../components/ui/screens.tsx";
 import { songsQuery } from "../../../lib/api/queries.ts";
 import { useTitle } from "../../../lib/use-title.ts";
 
-const DemoHome =
+const DemoFront =
   import.meta.env.MODE === "demo"
-    ? lazy(async () => ({ default: (await import("../../../demo/demo-home.tsx")).DemoHome }))
+    ? lazy(async () => ({ default: (await import("../../../demo/demo-front.tsx")).DemoFront }))
     : null;
 
 export const Route = createFileRoute("/_authed/_shell/")({ component: HomePage });
 
 function HomePage() {
-  return DemoHome ? <DemoHome /> : <LibraryPage />;
+  return DemoFront ? <DemoFront /> : <LibraryPage />;
 }
 
 function LibraryPage() {

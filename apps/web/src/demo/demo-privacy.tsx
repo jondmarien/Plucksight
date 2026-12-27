@@ -1,15 +1,16 @@
-import { useEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
+import { useTitle } from "../lib/use-title.ts";
 
 /** Says what `demo-analytics.ts` does. Change both together. */
 export function DemoPrivacy() {
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    // This page is loaded after the router has looked for what the link points to.
-    if (location.hash === "#privacy") section.current?.scrollIntoView();
-  }, []);
+  useTitle("Privacy");
   return (
-    <section ref={section} id="privacy" className="demo-privacy" data-testid="demo-privacy">
-      <h2>Privacy</h2>
+    <main
+      id="privacy"
+      className="mx-auto grid w-full max-w-2xl content-start gap-4 px-4 pt-6 pb-10 text-soft sm:px-6 sm:pt-10"
+      data-testid="demo-privacy"
+    >
+      <h1 className="text-3xl text-ink">Privacy</h1>
       <p>
         There are no accounts, uploads or cookies here. What you change in the song and what the
         tuner hears stay in your browser.
@@ -37,6 +38,9 @@ export function DemoPrivacy() {
         If your browser sends Do Not Track or Global Privacy Control, you are not counted. Your own
         copy of Plucksight has none of this.
       </p>
-    </section>
+      <Link to="/" className="link justify-self-start">
+        Back to the demo
+      </Link>
+    </main>
   );
 }

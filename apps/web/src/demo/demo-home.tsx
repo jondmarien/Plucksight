@@ -7,7 +7,6 @@ import { shownSymbol } from "../lib/chords.ts";
 import { REPOSITORY } from "../lib/demo.ts";
 import { useTitle } from "../lib/use-title.ts";
 import original from "./audio/original.m4a";
-import { DemoPrivacy } from "./demo-privacy.tsx";
 import { DEMO_SONG_ID } from "./song-id.ts";
 import { PorchLight } from "./porch-light.tsx";
 import "./demo-home.css";
@@ -161,7 +160,6 @@ export function DemoHome() {
       <a href={REPOSITORY} className="demo-repo link" data-testid="get-plucksight">
         Free to self-host, source on GitHub <span aria-hidden="true">↗</span>
       </a>
-      <DemoPrivacy />
     </main>
   );
 }
