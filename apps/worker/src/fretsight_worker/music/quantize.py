@@ -22,11 +22,12 @@ _STRUM_SPREAD_MS = 80.0
 _SHORTEST_NOTE_MS = 40.0
 _FAINTEST = 0.35
 _OVERTONES = (12, 19, 24, 28, 31)
-_OVERTONE_SHARE = 0.65
 _HIGH_UP = 72
 """Above this, from fret 9 on the high E string, any quieter overtone goes: few notes up there are
 real, and a single false one moves the whole hand. On GuitarSet it puts more notes on the right
-string (0.538 to 0.565) and the notes stay as good; the same rule for all notes makes them worse."""
+string (0.538 to 0.565) and the notes stay as good; the same rule for all notes makes them worse.
+Lower down they stay. Of those that a stricter rule dropped, somebody did play 28 of 55 on GuitarSet
+and 42 of 80 in recorded songs."""
 _ODD_SIXTEENTH = 0.08
 """Players are late or early far more often than they play an odd sixteenth."""
 _SAME_SLOT = 0.3
@@ -139,9 +140,8 @@ def remove_ghosts(notes: Sequence[RawNote]) -> list[RawNote]:
 
 
 def _is_overtone(note: RawNote, low: RawNote) -> bool:
-    share = 1.0 if note.midi > _HIGH_UP else _OVERTONE_SHARE
-    quieter = note.confidence < share * low.confidence
-    return quieter and note.midi - low.midi in _OVERTONES
+    quieter = note.confidence < low.confidence
+    return note.midi > _HIGH_UP and quieter and note.midi - low.midi in _OVERTONES
 
 
 def _together(notes: Sequence[RawNote]) -> list[list[RawNote]]:
