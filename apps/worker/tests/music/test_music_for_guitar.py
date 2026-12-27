@@ -37,6 +37,11 @@ def test_an_intro_before_the_first_beat_counts() -> None:
     assert coverage([note(100)], soon, LENGTH) == pytest.approx(1 / 8)
 
 
+def test_an_ending_without_beats_counts_in_full() -> None:
+    middle = BeatGrid([4000 + i * 500.0 for i in range(8)], [])
+    assert coverage([note(100), note(900)], middle, LENGTH) == pytest.approx(1 / 8)
+
+
 def test_a_guitar_that_plays_a_quarter_of_the_song_is_a_guitar() -> None:
     assert hardly_plays([note(0)], GRID, LENGTH)
     assert not hardly_plays([note(0), note(9000)], GRID, LENGTH)

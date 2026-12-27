@@ -38,11 +38,14 @@ def coverage(notes: Sequence[RawNote], grid: BeatGrid, duration_ms: float) -> fl
     if not lines:
         lines = [i * 2000.0 for i in range(max(1, round(duration_ms / 2000)))]
     elif len(lines) > 1:
-        # The beats can start late, after an intro of one instrument.
+        # The beats can start late, after an intro of one instrument, and stop early.
         step = lines[1] - lines[0]
         while lines[0] >= step / 2:
             lines.insert(0, max(0.0, lines[0] - step))
         lines[0] = 0.0
+        step = lines[-1] - lines[-2]
+        while duration_ms - lines[-1] >= 1.5 * step:
+            lines.append(lines[-1] + step)
     ends = [*lines[1:], duration_ms]
     starts = sorted(note.start_ms for note in notes if note.confidence >= _SURE)
     filled = sum(
