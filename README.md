@@ -606,12 +606,15 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 Used for real on Windows with an NVIDIA GPU. Not tried yet: the guitar version on real songs, Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 <p align="center">
-  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Built, new in 0.1.3: a guitar version of songs without a guitar, and choosing the key by name. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
+  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. You are here: version 0.1.4. Done, in 0.1.4: working out a song again, and song details read from your file. Done, in 0.1.3: a guitar version of songs without a guitar, and choosing the key. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
 </p>
 
-**New in [0.1.3](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3):** a guitar version of songs with hardly any guitar, and choosing the key by its name.
+Done:
 
-**Built, and in the next release:** working out a song again, noticing a song that is there already, and title, artist, album and cover from the file.
+- [x] **Song details from your file:** title, artist, album and cover ([0.1.4](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.4))
+- [x] **Work a song out again** with a newer version, and notice a song that you already have (0.1.4)
+- [x] **A guitar version** of songs with hardly any guitar ([0.1.3](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3))
+- [x] **Choose the key by its name** (0.1.3)
 
 Next, in this order. The [roadmap](ROADMAP.md) has the rest, and what is not planned:
 

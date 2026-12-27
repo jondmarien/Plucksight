@@ -217,8 +217,10 @@ const spark = (x: number, y: number, size: number): string =>
 
 // ---------- signs
 interface Sign {
-  /** Its place in the order. Without one, it is built. */
+  /** Its place in the order. */
   n?: number;
+  /** The version it came with. Then it is done, and stays on the road with a check mark. */
+  since?: string;
   title: string;
   lines: string[];
   /** The one that comes next. */
@@ -227,9 +229,9 @@ interface Sign {
   scale?: number;
 }
 function sign(x: number, y: number, w: number, about: Sign): string {
-  const { n, title, lines, hot = false, scale = 1 } = about;
+  const { n, since, title, lines, hot = false, scale = 1 } = about;
   const h = 74 + lines.length * 27;
-  const built = n === undefined;
+  const built = since !== undefined;
   const [board, ink, words] = built
     ? ["#1b4a42", "#faf6ea", "#c5d9cc"]
     : hot
@@ -239,7 +241,7 @@ function sign(x: number, y: number, w: number, about: Sign): string {
   const badge = built
     ? `<circle cx="42" cy="42" r="25" fill="#8fc3ae"/><path d="M31 43l8 9 15-19" fill="none" stroke="#0f2f2a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`
     : `<circle cx="42" cy="42" r="25" fill="${hot ? "#2b2118" : "#ff9a36"}"/>${text(42, 52, String(n), 28, { serif: true, fill: hot ? "#ffb04d" : "#2b2118", anchor: "middle" })}`;
-  return `<g transform="translate(${x} ${y}) scale(${scale})"><rect width="${w}" height="${h}" rx="14" fill="${board}"${edge} filter="url(#drop)"/>${badge}${text(80, 52, title, 30, { serif: true, fill: ink })}${lines.map((l, i) => text(80, 84 + i * 27, l, 21.5, { fill: words })).join("")}</g>`;
+  return `<g transform="translate(${x} ${y}) scale(${scale})"><rect width="${w}" height="${h}" rx="14" fill="${board}"${edge} filter="url(#drop)"/>${badge}${text(80, 52, title, 30, { serif: true, fill: ink })}${built ? text(w - 20, 50, since, 21, { anchor: "end", weight: 700, fill: "#8fc3ae" }) : ""}${lines.map((l, i) => text(80, 84 + i * 27, l, 21.5, { fill: words })).join("")}</g>`;
 }
 /** A plectrum that stands on the road. */
 function here({ x, y }: Place): string {
@@ -261,7 +263,8 @@ const heading = (x: number, y: number, words: string, style: Style = {}): string
 type Box = [x: number, y: number, width: number, height: number];
 const KEEP: Box[] = [
   [596, 1300, 540, 186],
-  [64, 1186, 480, 104],
+  [64, 1176, 450, 184],
+  [806, 1186, 330, 134],
   [670, 1120, 300, 90],
   [660, 1220, 150, 126],
   [640, 940, 496, 176],
@@ -411,10 +414,12 @@ ${lead("604 1062", "640 1052")}${sign(646, 984, 490, { n: 1, title: "Better capo
 ${heading(1136, 962, "NEXT", { anchor: "end" })}
 ${heading(64, 1010, "TRIED, AND STOPPED", { fill: "#e08a5a" })}${text(64, 1038, "More exact single notes", 20.5, { fill: "#d5e3d6" })}${text(64, 1063, "with a full band", 20.5, { fill: "#d5e3d6" })}
 
-${heading(790, 1166, "YOU ARE HERE")}${text(790, 1192, "Version 0.1.3", 21, { weight: 600, shadow: true })}
-${lead("534 1238", "628 1238")}${sign(64, 1190, 508, { title: "Choose the key by name", lines: ["And correct one that came out wrong"], scale: 0.9 })}
-${lead("508 1432", "596 1432")}${sign(604, 1352, 532, { title: "A guitar version", lines: ["For songs with hardly any guitar.", "A first version, new and rough"] })}
-${heading(1136, 1330, "NEW IN 0.1.3", { anchor: "end", fill: "#a9d8c5" })}
+${heading(790, 1150, "YOU ARE HERE")}${text(790, 1176, "Version 0.1.4", 21, { weight: 600, shadow: true })}
+${lead("518 1222", "628 1222")}${sign(64, 1178, 520, { since: "0.1.4", title: "Work a song out again", lines: ["A new tab from a newer version"], scale: 0.86 })}
+${sign(822, 1210, 392, { since: "0.1.4", title: "Song details", lines: ["Title, artist, album and cover,", "read from your file"], scale: 0.8 })}
+${lead("430 1318", "476 1318")}${sign(64, 1284, 480, { since: "0.1.3", title: "Choose the key", lines: ["By its name, and correct a wrong one"], scale: 0.72 })}
+${lead("508 1432", "596 1432")}${sign(604, 1352, 532, { since: "0.1.3", title: "A guitar version", lines: ["For songs with hardly any guitar.", "A first version, new and rough"] })}
+${heading(1136, 1196, "DONE", { anchor: "end", fill: "#a9d8c5" })}
 
 ${heading(64, 1580, "WHERE THE ROAD BEGAN")}${text(64, 1618, "Chords, tabs and play-along,", 24, { weight: 600 })}${text(64, 1649, "on your own computer", 24, { weight: 600 })}
 ${heading(64, 1774, "NOT ON THIS ROAD", { fill: "#8fb3a5" })}
