@@ -30,6 +30,13 @@ describe("applyEdits", () => {
     ]);
   });
 
+  test("setKey corrects the name and moves nothing", () => {
+    const before = loadDemo();
+    const key = { tonic: "E", mode: "minor", confidence: 1 } as const;
+    expect(applyEdits(before, [{ type: "setKey", key }])).toEqual({ ...before, key });
+    expect(applyEdits(before, [{ type: "setKey", key: null }]).key).toBeNull();
+  });
+
   test("setNote moves the pitch with the position", () => {
     const song = applyEdits(loadDemo(), [
       { type: "setNote", arrangement, noteId: "o-1-0-0", string: 5, fret: 7 },

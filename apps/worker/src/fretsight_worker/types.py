@@ -46,6 +46,9 @@ class Stems:
     instrumental: Path | None
     guitarless: Path | None
     guitar: Path | None
+    band: Path | None = None
+    """Everything but the singer, the bass and the drums. For songs with hardly any guitar."""
+    vocals: Path | None = None
 
 
 @dataclass(frozen=True)

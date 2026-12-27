@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useRearrange } from "../../lib/api/mutations.ts";
 import { formatSigned } from "../../lib/format.ts";
+import { keyAt, keyName, keysOf, transposeTo } from "../../lib/keys.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { capoText, sameTuning } from "../../lib/tuning.ts";
 import { JobProgress } from "../library/job-progress.tsx";
@@ -57,6 +58,8 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
   };
 
   const chosen = TUNING_PRESETS.find((p) => p.id === preset);
+  const key = keyAt(song, transpose);
+  const recordedKey = keyAt(song, 0);
   const unchanged =
     capo === song.capo &&
     transpose === song.transpose &&
@@ -161,6 +164,26 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
             format={(value) => (value === 0 ? "None" : `Fret ${value}`)}
             testId="capo"
           />
+          {key ? (
+            <div className="field">
+              <label htmlFor="play-in">Play it in</label>
+              <select
+                id="play-in"
+                className="input"
+                value={key.tonic}
+                onChange={(event) => setTranspose(transposeTo(song, event.target.value))}
+                aria-describedby="transpose-note"
+                data-testid="play-in"
+              >
+                {keysOf(key.mode).map((option) => (
+                  <option key={option.tonic} value={option.tonic}>
+                    {keyName(option)}
+                    {option.tonic === recordedKey?.tonic ? ", as recorded" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
           <Stepper
             label="Transpose"
             value={transpose}
@@ -170,10 +193,10 @@ export function TuningDialog({ onClose }: { onClose: () => void }) {
             format={(value) => (value === 0 ? "None" : formatSigned(value))}
             testId="transpose"
           />
-          <p className="text-sm text-soft" data-testid="transpose-note">
+          <p id="transpose-note" className="text-sm text-soft" data-testid="transpose-note">
             {transpose === 0
-              ? "Transposing moves the chords and the tab by semitones. The recording always stays in its own key."
-              : "The recording stays in its own key, so the tab will not match it while you play along."}
+              ? "Another key moves the chords and the tab. The recording and YouTube always stay in their own key."
+              : "This does not work with playback: the recording and YouTube stay in their own key, so the tab will not match them while you play along."}
           </p>
         </section>
 

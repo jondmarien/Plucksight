@@ -15,6 +15,8 @@ from fretsight_worker.music.tab import plucks, tab_bars
 from fretsight_worker.music.timeline import bar_starts
 from fretsight_worker.types import GridNote
 
+ORIGINAL = "Original"
+
 
 @dataclass(frozen=True)
 class Arranged:
@@ -32,12 +34,13 @@ def arrange(
     capo: int,
     *,
     style: Style | None = None,
+    name: str = ORIGINAL,
 ) -> Arranged:
     """Original, simple picking and simple strumming."""
     placed, shaped = assign(plucks(notes, bar_starts(bars)), chords, bars, tuning, capo)
     original = tab_bars(notes, placed.by_key, bars)
     return Arranged(
-        all_three(original, shaped, bars, tuning, capo, style=style),
+        all_three(original, shaped, bars, tuning, capo, style=style, name=name),
         shaped,
         range_warnings(placed, len(notes)),
     )
@@ -65,9 +68,10 @@ def all_three(
     capo: int,
     *,
     style: Style | None = None,
+    name: str = ORIGINAL,
 ) -> list[Arrangement]:
     return [
-        Arrangement(id="original", name="Original", bars=original),
+        Arrangement(id="original", name=name, bars=original),
         simple_picking(original, chords, bars, tuning, capo, style=style),
         simple_strumming(original, chords, bars, tuning, capo, style=style),
     ]

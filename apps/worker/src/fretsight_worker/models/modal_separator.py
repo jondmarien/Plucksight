@@ -90,7 +90,7 @@ class ModalSeparator:
             self.device_used = getattr(self._fallback, "device_used", "cpu")
             return stems
         self.device_used = "modal"
-        return write_stems(mix, guitar=stems["guitar"], vocals=stems["vocals"], out_dir=out_dir)
+        return write_stems(mix, **stems, out_dir=out_dir)
 
     def _separate_remotely(self, mix: Samples, report: Report) -> dict[str, Samples]:
         call = self._connect()(encode_flac(mix))
@@ -138,11 +138,11 @@ def decode_flac(data: bytes, max_frames: int) -> Samples:
 
 
 def parse_reply(reply: object, frames: int) -> dict[str, Samples]:
-    if not isinstance(reply, dict) or set(reply) != set(STEMS):
+    """`rhythm` is missing if the app on Modal was deployed before it."""
+    if not isinstance(reply, dict) or set(reply) - {"rhythm"} != set(STEMS):
         raise ValueError("Unexpected reply")
     stems = {}
-    for name in STEMS:
-        data = reply[name]
+    for name, data in reply.items():
         # FLAC never grows much beyond the PCM it holds, so anything larger is not our audio.
         if not isinstance(data, bytes) or len(data) > frames * 4 + 1_000_000:
             raise ValueError("Unexpected stem")

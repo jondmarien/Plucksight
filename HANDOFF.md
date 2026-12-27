@@ -17,9 +17,9 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 | Task | State | Where |
 | --- | --- | --- |
 | Accuracy with a full band | **Stopped by Jon** on 2026-12-26. Three changes failed on held-out songs and were taken out. The measure stays | [52](https://github.com/jondmarien/Plucksight/pull/52), [result](docs/superpowers/plans/2026-12-26-next-tasks.md#result-on-the-held-out-half) |
-| **A guitar version of songs without a guitar.** Take this one next, decided by Jon on 2026-12-26 | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
-| **A test for capos,** then better capos. After the guitar version | Not started, needs songs with a known capo | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos) |
-| **Change the key** of a song, asked for by Jon | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
+| **A guitar version of songs without a guitar** | First version built and measured on made-up songs. **Jon has to hear it on real ones** | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
+| **A test for capos,** then better capos. **Take this one next** | Not started, needs songs with a known capo | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos) |
+| **Change the key** of a song, asked for by Jon | Built: by name, and correcting a wrong one | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
 | Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |
 | Hammer-ons, slides and bends | Not started, needs the triplets | |
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |

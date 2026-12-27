@@ -16,10 +16,21 @@ from fretsight_worker.interpreter import (
 )
 from fretsight_worker.job import Job
 from fretsight_worker.media import is_silent
+from fretsight_worker.music.for_guitar import coverage, hardly_plays, into_reach
 from fretsight_worker.music.interpretation import sure_notes
 from fretsight_worker.music.score import build_score
 from fretsight_worker.rearrange import run_rearrange
-from fretsight_worker.types import Audio, Interpreter, JobCancelled, StageError, Stages, Stems
+from fretsight_worker.types import (
+    Audio,
+    BeatGrid,
+    Interpreter,
+    JobCancelled,
+    RawNote,
+    Report,
+    StageError,
+    Stages,
+    Stems,
+)
 
 log = logging.getLogger(__name__)
 
@@ -82,9 +93,8 @@ class AnalysisPipeline:
         with records.timed("chords", stages.chords):
             chords = stages.chords.detect(audio, stems, report)
         report = job.stage("notes")
-        guitar = Audio(stems.guitar, audio.duration_ms) if stems.guitar else audio
         with records.timed("notes", stages.notes):
-            notes = strongest(stages.notes.transcribe(guitar, report))
+            notes, for_guitar = self._notes(audio, stems, grid, report)
 
         # The interpretation points at notes by index, so it always goes with this exact list.
         evidence = gather_evidence(grid, chords, notes, audio.duration_ms)
@@ -96,11 +106,43 @@ class AnalysisPipeline:
         job.stage("arrange")
         with records.timed("arrange"):
             score = build_score(
-                grid, chords, notes, audio.duration_ms, interpretation=interpretation
+                grid,
+                chords,
+                notes,
+                audio.duration_ms,
+                interpretation=interpretation,
+                for_guitar=for_guitar,
             )
-        if stems.guitar is None:
+        if stems.guitar is None and not for_guitar:
             records.warn(_NO_GUITAR_STEM)
         return assemble(job.lease, audio.duration_ms, score, records)
+
+    def _notes(
+        self, audio: Audio, stems: Stems, grid: BeatGrid, report: Report
+    ) -> tuple[list[RawNote], bool]:
+        """The notes of the guitar. If it hardly plays, those of the other instruments or of the
+        singer, and True: they make a new part for the guitar."""
+
+        def hear(path: Path, report: Report) -> list[RawNote]:
+            sound = Audio(path, audio.duration_ms)
+            return strongest(self._stages.notes.transcribe(sound, report))
+
+        def once_more(_: float) -> None:
+            report(1.0)
+
+        if not stems.band:
+            return hear(stems.guitar or audio.path, report), False
+        guitar = hear(stems.guitar, report) if stems.guitar else []
+        if not hardly_plays(guitar, grid, audio.duration_ms):
+            return guitar, False
+        parts = [hear(stems.band, once_more if stems.guitar else report)]
+        if stems.vocals and hardly_plays(parts[0], grid, audio.duration_ms):
+            parts.append(hear(stems.vocals, once_more))
+        best = max(parts, key=lambda notes: coverage(notes, grid, audio.duration_ms))
+        if not hardly_plays(best, grid, audio.duration_ms):
+            # Now, so that Plucky judges the tuning by the pitches that will be written.
+            return into_reach(best), True
+        return (guitar if stems.guitar else hear(audio.path, once_more)), False
 
     def _interpret(
         self, job: Job, evidence: InterpretRequest | None, records: StageLog

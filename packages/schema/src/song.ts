@@ -160,6 +160,12 @@ export const StageRecordSchema = z
   })
   .meta({ id: "StageRecord" });
 
+export const SongKeySchema = z.strictObject({
+  tonic: z.string().regex(/^[A-G](#|b)?$/),
+  mode: z.enum(["major", "minor"]),
+  confidence,
+});
+
 /** Shape only. Use `SongAnalysisSchema` to also check the musical invariants. */
 export const SongAnalysisShape = z
   .strictObject({
@@ -168,13 +174,7 @@ export const SongAnalysisShape = z
     artist: z.string().max(200).nullable(),
     durationMs: ms,
     tempoBpm: z.number().min(20).max(400),
-    key: z
-      .strictObject({
-        tonic: z.string().regex(/^[A-G](#|b)?$/),
-        mode: z.enum(["major", "minor"]),
-        confidence,
-      })
-      .nullable(),
+    key: SongKeySchema.nullable(),
     bars: z.array(BarSchema).min(1).max(2000),
     syncPoints: z.array(SyncPointSchema).min(2).max(4000),
     /** User nudge added to every sync point when it is applied, never baked in. */

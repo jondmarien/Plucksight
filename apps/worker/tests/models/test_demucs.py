@@ -12,7 +12,7 @@ from fretsight_worker.models.pcm import read_stereo
 from fretsight_worker.types import JobCancelled, StageError
 
 SEGMENT = 1000
-SHARES = {"drums": 0.1, "vocals": 0.3, "guitar": 0.6}
+SHARES = {"drums": 0.1, "bass": 0.05, "other": 0.0, "vocals": 0.25, "guitar": 0.6}
 
 
 class FakeModel:
@@ -45,11 +45,12 @@ def noise(frames: int) -> np.ndarray:
 def test_segments_join_without_seams(frames: int) -> None:
     mix = noise(frames)
     stems = separate_mix(FakeModel(), mix, lambda _: None)
-    assert set(stems) == {"guitar", "vocals"}
+    assert set(stems) == {"guitar", "vocals", "rhythm"}
     # The mean is added back to every source, as Demucs does, so allow for its share.
     tolerance = abs(mix.mean()) + 1e-5
     assert np.allclose(stems["guitar"], mix * 0.6, atol=tolerance)
-    assert np.allclose(stems["vocals"], mix * 0.3, atol=tolerance)
+    assert np.allclose(stems["vocals"], mix * 0.25, atol=tolerance)
+    assert np.allclose(stems["rhythm"], mix * 0.15, atol=tolerance)
 
 
 def test_progress_moves_with_every_segment(make_audio, tmp_path: Path, recorder) -> None:
@@ -66,7 +67,9 @@ def test_stems_are_written_next_to_each_other(make_audio, tmp_path: Path) -> Non
     stems = separator.separate(audio, tmp_path / "out", lambda _: None)
     mix = read_stereo(audio.path)
     assert np.allclose(read_stereo(stems.guitarless), mix * 0.4, atol=1e-2)
-    assert np.allclose(read_stereo(stems.instrumental), mix * 0.7, atol=1e-2)
+    assert np.allclose(read_stereo(stems.instrumental), mix * 0.75, atol=1e-2)
+    assert np.allclose(read_stereo(stems.band), mix * 0.6, atol=1e-2)
+    assert np.allclose(read_stereo(stems.vocals), mix * 0.25, atol=1e-2)
 
 
 def test_cancelling_stops_before_the_next_segment(make_audio, tmp_path: Path, recorder) -> None:

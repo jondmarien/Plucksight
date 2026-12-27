@@ -10,6 +10,7 @@ import { formatTime } from "../../lib/format.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { timelineOf } from "../../lib/player/song-timeline.ts";
 import { useOwnShapes } from "../../lib/own-shapes.ts";
+import { originalOf } from "../../lib/original.ts";
 import { usePlayer } from "../../lib/player/use-player.ts";
 import type { BarRange } from "../../lib/player/loop.ts";
 import { usePracticeSession, useSavedPractice } from "../../lib/practice/use-practice.ts";
@@ -212,6 +213,7 @@ export function SongWorkspace({ detail, analysis }: SongWorkspaceProps) {
                 {preview ? null : (
                   <ArrangementPicker
                     value={arrangement}
+                    name={originalOf(song).name}
                     simple={simple}
                     onChange={(id) => {
                       showArrangement(id);

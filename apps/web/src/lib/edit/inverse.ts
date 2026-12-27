@@ -18,6 +18,8 @@ export function inverseEdit(song: SongAnalysis, edit: Edit): Edit | null {
   switch (edit.type) {
     case "setMeta":
       return { type: "setMeta", title: song.title, artist: song.artist };
+    case "setKey":
+      return { type: "setKey", key: song.key };
     case "setSyncOffset":
       return { type: "setSyncOffset", ms: song.syncOffsetMs };
     case "setChord": {
