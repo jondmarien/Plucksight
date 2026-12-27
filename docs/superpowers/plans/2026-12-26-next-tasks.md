@@ -10,14 +10,33 @@ For an agent that picks up one of the tasks in "Open tasks" of [HANDOFF.md](../.
 - A change in `music/` is scored on GuitarSet before and after. On `main`: notes 0.862, chord root 0.833, same string 0.619, standard without capo 0.733.
 
 ## Accuracy with a full band
-**Branch `feat/full-band-accuracy`.** **This is the next task after local models.** The branch has a new way to measure. It has no tests of its own yet, was reviewed by nobody, and `ruff` finds three small things.
+**Stopped by Jon on 2026-12-26. Do not tune the notes of whole bands any further.** Three changes were tried, none held up, and the app hears songs as it did before. What stays is the measure, with tests.
+
+### Result on the held-out half
+Notes as written in the tab, separated guitar, F1 within 100 ms, 30 seconds of each song. The rule was fixed before anybody scored these songs: a gain of at least 0.01 over both sets that is surely above 0, and no loss in either set.
+
+| Change | `rwc`, 30 songs | `aam`, 12 songs | Both | |
+| --- | --- | --- | --- | --- |
+| Before | 0.424 | 0.572 | 0.466 | |
+| 1. Hear left, right and middle of a wide guitar, keep what two of them hear | +0.0136 | 0 | +0.0097 | failed by 0.0003 |
+| 2. Listen to all but the singer, the bass and the drums when the guitar is under 1 % of the energy | +0.0083 | -0.0078 | +0.0037 | failed |
+| 3. Drop overtones only high up the neck | +0.0007 | +0.0011 | +0.0009 | failed |
+| All three | +0.0215 | -0.0079 | +0.0131 | failed: `aam` got worse |
+
+- **On the tuning half all three together had gained 0.040.** That is why there is a held-out half.
+- **Nothing removes the notes that nobody played.** Rules and small classifiers on loudness, length, overtones and the other stems gained up to 0.009 on real recordings, and mostly by keeping more notes. Tuned on `aam`, they took `rwc` from 0.38 down to between 0.21 and 0.28.
+- **The biggest loss is the separation.** On `aam`, tuning half, the same note model gets 0.79 from the true guitar and 0.45 from the separated one.
+- Change 1 helped 21 real recordings and hurt 7. `aam` cannot show it, because its guitars are mono. If anybody comes back to it, test it on songs that were not used yet, and do not move the rule. The code is in the history: `a0d3c98`, `d4a1505` and `7723dac`, taken out again in one commit.
+- Not finished when Jon stopped: the review of the code for the measure, and the time and memory for long songs.
+
+### What the measure is
 - `rwc.py`: real recordings made for research, labels by ear, CC BY-NC 4.0. Our beat and chord models were trained on these songs, so only the notes say much.
 - `aam.py`: songs made by a program with samples of real instruments, exact labels, and the guitar on its own, CC BY 4.0. None of our models knows it, says the draft.
 - `full_band.py`: 30 seconds of 60 and 24 songs, in a half for tuning and a half that is held out. It compares the mix, the separated guitar and the true guitar. `remote_zip.py` fetches single songs, so it takes about 1 GB and not the whole sets.
 - Separating 30 seconds took 7 to 8 s on 4 processor cores.
 
 ### First results, 2026-12-26
-The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half. The held-out half was not touched.
+The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half.
 
 | | Score |
 | --- | --- |
@@ -30,8 +49,8 @@ The app as it is on `main`, without Plucky, on 30 seconds of real recordings fro
 
 - **For a real band the app is good for chords and playing along, and weak for single notes.** The 0.79 in the older notes comes from a made-up band that is much easier.
 - **Chords and beats are flattered:** both models were trained on these songs.
-- **Use 100 ms.** In 25 of 30 songs the labels are 20 to 160 ms later than the notes we hear, so 50 ms punishes right notes. One song seems to be labelled an octave off. Most songs have two to six guitars, and we write one part.
-- **Start with notes that nobody played.** Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. Some of those will be gaps in the labels. Many real notes are missed too.
+- **Use 100 ms.** An older note here said that the labels are 20 to 160 ms late and that one song is an octave off. Both were wrong: measured from the sound, 28 of 30 songs are within 20 ms. Most songs have two to six guitars, and we write one part.
+- Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. About a sixth of those are probably gaps in the labels. Many real notes are missed too.
 
 **Tried and dropped: [dettato](https://github.com/kobimusic/dettato),** a small model for all instruments (Apache-2.0). On 5 songs, within 50 ms:
 
@@ -44,9 +63,78 @@ The app as it is on `main`, without Plucky, on 30 seconds of real recordings fro
 
 It finds nearly everything and invents a lot, knows no strings, and needs about 2 s for each second of music on 4 cores. As a filter it helped a little. Jon stopped it there. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-large) (weights CC BY-NC 4.0) was not tried. Large chat models such as MiniMax or Tencent's Hy take no sound at all.
 
-**What only Jon can tell:** five songs they can play, from their own files, with a few words about tuning, chords, tempo, and the first bar that is wrong.
+## A guitar version of songs without a guitar
+**Take this one next.** Jon hoped the app would turn any song into guitar tabs, also one with almost no guitar in it.
 
-Left to do: check both licences again, tests, the 100 ms and the octave, and the numbers of `aam`. After that, find out where the errors come from (separation, other instruments heard as guitar, the note model, chords, beats) before changing anything. **Ship a change only if the held-out half gets clearly better and GuitarSet does not get worse.** A good measure and an honest report are enough. Leave `_snap` and `quantize_notes` alone, triplets change them. The data stays out of the repository.
+**What the app does today,** seen in one of Jon's songs with almost no guitar: "Original" has 57 notes in 4 minutes, in 16 of 86 bars. "Simple picking" and "Simple strumming" come from the chords, and have notes in 83 of 86 bars. The chords F, Am and G agree with a chord sheet online. So the chords are there. The riff and the melody are not.
+
+How it could work:
+1. If a song has almost no guitar, find the notes of the piano, synth or vocal melody instead.
+2. Move them into guitar range and combine them with the chords.
+3. Label it as arranged for guitar, so nobody mistakes it for what was really played.
+
+- **Try it on a few songs before building any screens.** The note model learned from guitars, so synths and voices may come out messy.
+- Commit `d4a1505` listens to everything but the singer, the bass and the drums when the guitar is very faint. It was taken out, because it did not help to write down a guitar part. For an arrangement it can still be a start.
+- `aam` has exact labels for every instrument, so it can measure step 1. Nothing measures yet whether an arrangement is good to play. Only Jon can tell.
+
+## A test for capos
+**After the guitar version.** The app does not detect a capo. `starting_setup` in `music/suggest.py` takes the setup that is easiest to play.
+
+- **We cannot measure capos yet.** Nobody used one in GuitarSet, and the app still starts 16 of 60 takes with a capo or another tuning. An app that never suggests one would score 100 % there and fail every song that needs one.
+- **Checked against chord pages on 2026-12-26:** four of Jon's songs. The app chose standard tuning without a capo for all four. The pages for three of them list no capo. For the fourth one lesson lists none, and another site suggests fret 2. The songs left to doubt are in keys such as F# and Ab.
+- **No ready model or dataset was found.** A [study of 2024](https://dl.acm.org/doi/fullHtml/10.1145/3660570.3660574) tells tunings apart by sound. It could not be opened, so whether it has capo labels and public data is not known.
+
+**Songs with a known capo, from Jon.** Key, capo and shapes fit each other in all eight. Whether the record was played like that was looked up for three only: Jolene, Hallelujah and Free Fallin'. "Chords alone" is what `suggest` and `starting_setup` make of the main chords, all equally long and without any notes. That is a first look, not a result.
+
+| Song | Known capo | Main shapes | Chords alone: starts with | Known capo among the 3 suggestions |
+| --- | --- | --- | --- | --- |
+| Landslide | 3 | C, G/B, Am7 | none | yes, first |
+| Let Her Go | 7 | F, C, G, Am | none | no |
+| Here Comes the Sun | 7 | D, G, A7 | none | no |
+| Jolene | 4 | Am, C, G | **4** | yes, first |
+| Wonderwall | 2 | Em7, G, Dsus4, A7sus4 | none | yes, second |
+| Fast Car | 2 | C, G, Em, D | none | yes, second |
+| Hallelujah | 5 | G, Em, C, D | none | yes, third |
+| Free Fallin' | 1 or 3 | E, Asus2, Bsus4, or D, Dsus4, A | none | yes |
+
+- **So the app also misses capos, and not only adds them:** 1 of 8 right. Always starting without a capo would not help here.
+- **Chords cannot find a capo at fret 7** when the song has easy open chords without one. Only the notes can: how low they go, and which strings ring open.
+- Free Fallin' was recorded with several guitars, and both capos sound the same. Count either as right.
+- Songs without a capo to go with them: the four of Jon's above.
+
+**The whole app on four of them,** added by Jon on 2026-12-26 with the note model of today:
+
+| Song | Known capo | The app starts with | Lowest note, as a fret of the low E string | Notes below the known capo |
+| --- | --- | --- | --- | --- |
+| Landslide | 3 | **3** | 3 | none |
+| Wonderwall | 2 | none, and 2 is not among its suggestions | 2 | none |
+| Let Her Go | 7 | none, and 7 is not among its suggestions | 0 | 4 % |
+| Here Comes the Sun | 7 | none, and 7 is not among its suggestions | 0 | 4 % |
+
+"Lowest note" leaves out the lowest 1 % of the notes. What the app starts with is worked out from the saved suggestions, because Jon set some capos by hand.
+
+- **The lowest note is a good clue, not a proof.** It gives the right capo for Landslide and Wonderwall. It is wrong for the two at fret 7, probably because of notes from other instruments. In songs without a known capo it would point to fret 2 for `backwoods` and fret 8 for another one, only because nobody played lower.
+- Jon: with the capo set by hand the tab is close, but not all right.
+- **Chords lose their colour.** The chord sheet for Wonderwall has Em7, G, Dsus4, A7sus4. The app writes Em, G, D, A from bar 17 on, and mostly Em and G before that. These four chords share their two highest notes, which may be why. Let Her Go has Fmaj7 on the sheet and F in the app. The GuitarSet score counts only the root and major or minor, so it does not see this.
+- Still to add: Jolene, Fast Car, Hallelujah, Free Fallin'.
+
+Steps:
+1. Build a test: 20 to 30 songs with a known setup, about half with a capo. Tune on some, test on the rest. **Jon can help with songs that are surely played with a capo.** Chord pages are good for a check, but often wrong. Keep tabs and lyrics out of the repository.
+2. Try a safer start: standard tuning without a capo, and offer the capo as easier. That costs one click in songs that need one.
+3. Look for evidence in the notes, such as the lowest one. In `ghost` 49 notes are a low Eb, below the lowest string of standard tuning. A half step down and drop D with capo 1 both reach it, so this alone does not always decide.
+
+**`backwoods`:** Jon said twice on 2026-12-26 that it is correct. The copy in the app is a half step down, set after the first analysis, so we take that as the right setup. An older note in [HANDOFF.md](../../../HANDOFF.md#to-look-into-is-the-tab-right) says the opposite, perhaps because the guitar was not retuned then. If a half step down is right, `starting_setup` chose wrong here: it scored 73.7 against 67.4 for standard, and only a lead of more than 8 counts. One song is no reason to change that number. Put it into the test.
+
+Jon finds `ghost` a bit off. That copy was made with the old note model, so add the song again before looking for a bug.
+
+## Change the key
+**Asked for by Jon on 2026-12-26.** "Transpose" in the dialog "Tuning, capo and key" moves the chords and the tab by semitones, but it does not say which key comes out, and the recording stays where it is.
+
+**Decided by Jon on 2026-12-26, both of these:**
+1. **Pick a key by its name.** It is the same as transposing, so nothing new is needed in the worker. **Say in the dialog that the recording stays in its own key, and that this does not work with YouTube playback:** the tab will not match while the song plays.
+2. **Correct a key that was found wrong.** This changes the name only, not the chords or the tab. The app says C major for one of Jon's songs and F major for a cover of it with nearly the same chords.
+
+**Not now:** moving the recording too. The player changes the tempo with `preservesPitch` of the browser, and that cannot change the pitch. It needs a library, whose licence has to be checked, or a second version of each track made by the worker. YouTube playback cannot do it at all.
 
 ## Triplets
 **Branch `feat/triplets`.** It has the worker's half and a measure for rhythm. **It must not go to `main` like this:** the score writer still snaps to 15 ticks, and an eighth of a triplet has 320, so the app would show ties of 1/256 notes.
