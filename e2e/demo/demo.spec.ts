@@ -131,6 +131,43 @@ test("the first audible track of each exercise starts on the opening chord", asy
   }
 });
 
+for (const [width, height] of [
+  [1920, 945],
+  [1536, 730],
+  [1366, 650],
+  [1280, 720],
+  [1024, 768],
+] as const)
+  test(`the front page fits in a window of ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.getByTestId("site-footer")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+  });
+
+test("the sound starts quietly, and the song keeps the volume of the preview", async ({ page }) => {
+  await page.goto("/");
+  const volume = page.getByTestId("volume");
+  const heard = () => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.volume);
+  await expect(volume).toHaveValue("0.25");
+  expect(await heard()).toBe(0.25);
+  await page.getByTestId("mute").click();
+  expect(await heard()).toBe(0);
+  await page.getByTestId("mute").click();
+  expect(await heard()).toBe(0.25);
+  await volume.fill("0.6");
+  expect(await heard()).toBe(0.6);
+  await page.getByTestId("open-demo-song").click();
+  await expect(volume).toHaveValue("0.6");
+});
+
+test("on a phone the song can be turned up as well", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSong(page);
+  await expect(page.getByTestId("volume")).toHaveValue("0.25");
+  await expect(page.getByTestId("volume")).toBeVisible();
+});
+
 test("the footer leads to the app, and is not on the song", async ({ page }) => {
   await page.goto("/");
   const footer = page.getByTestId("site-footer");

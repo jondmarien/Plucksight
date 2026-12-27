@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import song from "../../../../fixtures/demo-song.json";
 import { ChordDiagram } from "../components/ui/chord-diagram.tsx";
 import { PlayIcon, PauseIcon, LoopIcon, TuningIcon, CoachIcon } from "../components/ui/icons.tsx";
+import { VolumeSlider } from "../components/ui/volume-slider.tsx";
 import { shownSymbol } from "../lib/chords.ts";
 import { REPOSITORY } from "../lib/demo.ts";
+import { savedVolume } from "../lib/player/volume.ts";
 import { useTitle } from "../lib/use-title.ts";
 import original from "./audio/original.m4a";
 import { DEMO_SONG_ID } from "./song-id.ts";
@@ -25,6 +27,11 @@ function SongPreview() {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(start);
   const [failed, setFailed] = useState(false);
+  const [volume, setVolume] = useState(savedVolume);
+
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume;
+  }, [volume]);
 
   function listen(at: number) {
     const track = audio.current;
@@ -87,6 +94,7 @@ function SongPreview() {
         <span>0:{String(Math.floor(time - start)).padStart(2, "0")}</span>
         <progress aria-label="Verse playback" max={end - start} value={time - start} />
         <span>0:10</span>
+        <VolumeSlider volume={volume} onChange={setVolume} />
       </div>
       {failed && <p role="alert">Couldn’t play the preview. Try opening the song.</p>}
     </section>
@@ -127,7 +135,12 @@ export function DemoHome() {
               Open the demo song
             </Link>
           </div>
-          <p className="demo-note">One song. No accounts or uploads.</p>
+          <p className="demo-note">
+            One song. No accounts or uploads.{" "}
+            <a href={REPOSITORY} className="link" data-testid="get-plucksight">
+              Free to self-host, source on GitHub <span aria-hidden="true">↗</span>
+            </a>
+          </p>
         </div>
         <SongPreview />
       </div>
@@ -157,9 +170,6 @@ export function DemoHome() {
           </p>
         </section>
       </div>
-      <a href={REPOSITORY} className="demo-repo link" data-testid="get-plucksight">
-        Free to self-host, source on GitHub <span aria-hidden="true">↗</span>
-      </a>
     </main>
   );
 }
