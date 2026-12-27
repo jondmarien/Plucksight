@@ -7,7 +7,7 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 ## Where things stand, 2026-12-27
 No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.md) says the same for people who use the app: when the order changes here, change it there and in the README too. **What is finished stays there as done,** with a check mark and its version, also in the picture. Jon wants to see it. The picture in both does not follow by itself: change the words in `e2e/roadmap-picture.ts`, run `bun e2e/roadmap-picture.ts`, and look at the result.
 
-**The newest release is [`v0.1.3`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3),** made by Jon on 2026-12-27 (UTC). It has the guitar version of songs without a guitar and the key by its name.
+**The newest release is [`v0.1.4`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.4),** made by Jon on 2026-12-27 (UTC). It has working out a song again, the details of a song from its file, and the check for songs that are there already. **Nobody has tried these with the real models or with files from a shop yet.** The version on `main` is 0.1.5 already.
 
 **The link preview is live** at [plucksight.app](https://www.plucksight.app/): the tags are in the page and the picture loads. Nobody has looked at a real share on a social site yet, and those can keep the old preview for a while.
 
