@@ -481,6 +481,7 @@ export class JobService {
       errorCode,
       errorMessage,
       ...(current.kind === "analyze" ? { status } : {}),
+      ...(current.astraBefore && { astra: current.astraBefore }),
     });
     return staged;
   }

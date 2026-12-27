@@ -204,6 +204,8 @@ export const job = sqliteTable(
     evidenceHash: text("evidence_hash"),
     /** What the new file of a song that has a tab says. It becomes the song's when the job succeeds. */
     fileDetails: text("file_details", { mode: "json" }).$type<FileDetails>(),
+    /** What Astra did for the tab that is there. It goes back to the song when the job fails. */
+    astraBefore: text("astra_before", { mode: "json" }).$type<AstraRun>(),
     /** The song also takes its title and artist from there. */
     renames: integer("renames", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull(),

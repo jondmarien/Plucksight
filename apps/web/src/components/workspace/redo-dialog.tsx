@@ -1,6 +1,7 @@
 import { knownName, possibleCredits } from "@fretsight/schema";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRedoSong } from "../../lib/api/mutations.ts";
 import { astraQuery, configQuery } from "../../lib/api/queries.ts";
 import { failureMessage } from "../../lib/messages.ts";
@@ -22,11 +23,14 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   const [looksUp, setLooksUp] = useState(true);
   const [player, setPlayer] = useState("");
   /** Looking up can take a minute. Whoever closes the dialog meanwhile keeps the tab. */
-  const [stop] = useState(() => new AbortController());
-  const keep = (): void => {
-    stop.abort();
-    onClose();
-  };
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+  const isClosed = useCallback(() => closed.current, []);
   const canFetch = detail.youtube !== null && config?.ytdlpEnabled === true;
   const hasAudio = detail.tracks.some(({ kind }) => kind === "original") || canFetch;
 
@@ -42,6 +46,11 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   // A file that is still to come may say who plays.
   const canLookUp = lacksDetails && (!hasAudio || !asksArtist || artist !== null);
   const lookUp = canLookUp && looksUp;
+  const checksNew =
+    astra?.source === "own"
+      ? astra.problem === null && (astra.capUsd === null || astra.spentUsd < astra.capUsd)
+      : astra?.source === "endpoint" && astra.endpoint?.checkSongs === true;
+  const losesCheck = detail.astra?.outcome === "used" && astra !== undefined && !checksNew;
   const problem = unsaved
     ? "Your last edits are still being saved. Try again in a moment."
     : redo.error
@@ -49,7 +58,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
       : null;
 
   return (
-    <Dialog title="Work this song out again?" onClose={keep} testId="redo-dialog">
+    <Dialog title="Work this song out again?" onClose={onClose} testId="redo-dialog">
       <div className="grid gap-4">
         <p>
           Plucksight listens to the recording from the start and writes a new tab. That takes a few
@@ -57,7 +66,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
         </p>
         <p data-testid="redo-version">
           {detail.madeWith === VERSION
-            ? `This tab was already made with ${VERSION}, the version you have. A new one will be much the same.`
+            ? `This tab was already made with ${VERSION}, the version you have.${losesCheck ? "" : " A new one will be much the same."}`
             : `${madeWithText(detail.madeWith)}. You have ${VERSION} now.`}
         </p>
         <dl className="grid gap-2">
@@ -67,6 +76,17 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               Everything you changed in the tab: notes, chords, sections, key, tuning and capo. This
               cannot be undone.
             </dd>
+            {losesCheck ? (
+              <dd className="mt-2" data-testid="redo-loses-check">
+                <strong>And what Plucky did for this tab:</strong> it corrected chords and notes,
+                and gave the parts names like Verse and Chorus. It has no AI that checks new tabs
+                now, so the new parts will be called Part A and Part B. To keep such names,{" "}
+                <Link to="/settings" className="link">
+                  set one up in Settings
+                </Link>{" "}
+                first.
+              </dd>
+            ) : null}
           </div>
           <div>
             <dt className="font-semibold">What stays</dt>
@@ -135,7 +155,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
         {problem ? <Problem>{problem}</Problem> : null}
         {redo.isPending && lookUp ? <p role="status">{LOOKING_UP}</p> : null}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" className="btn" onClick={keep}>
+          <button type="button" className="btn" onClick={onClose}>
             Keep this tab
           </button>
           {hasAudio ? (
@@ -145,7 +165,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               disabled={redo.isPending}
               onClick={() => {
                 setUnsaved(queue.hasUnsaved);
-                if (!queue.hasUnsaved) redo.mutate({ name, lookUp, stop: stop.signal });
+                if (!queue.hasUnsaved) redo.mutate({ name, lookUp, isClosed });
               }}
               data-testid="confirm-redo"
             >
@@ -158,7 +178,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               rename={takesName}
               lookUp={lookUp}
               artist={artist}
-              stop={stop.signal}
+              isClosed={isClosed}
             >
               Add the file
             </AttachAudio>

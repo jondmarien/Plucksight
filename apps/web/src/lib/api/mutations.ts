@@ -26,6 +26,9 @@ function remember(client: QueryClient, song: SongDetail): void {
   void client.invalidateQueries({ queryKey: songsQuery.queryKey, exact: true });
 }
 
+/** Nobody sees this: the dialog that would show it is gone. */
+class RedoGivenUp extends Error {}
+
 /** A song without its picture is still a song, so this never fails. */
 export async function saveCover(
   id: string,
@@ -82,7 +85,7 @@ export function useAttachAudio(id: string) {
       file,
       lookUp,
       artist,
-      stop,
+      isClosed,
       ...options
     }: UploadOptions & {
       file: Blob;
@@ -92,7 +95,7 @@ export function useAttachAudio(id: string) {
       lookUp?: boolean;
       /** Who plays it, when the song does not say. Kept even if nothing is found. */
       artist?: string | null;
-      stop?: AbortSignal;
+      isClosed?: () => boolean;
     }) => {
       let read = await readFileDetails(file);
       if (artist || (lookUp && !read.picture)) {
@@ -104,7 +107,7 @@ export function useAttachAudio(id: string) {
         }
         if (lookUp && !read.picture) read = await withLookUp(read, saved, options.rename ?? false);
       }
-      stop?.throwIfAborted();
+      if (isClosed?.()) throw new RedoGivenUp();
       options.onProgress?.(0);
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
       return (await saveCover(id, read, song.job?.id)) ?? song;
@@ -126,19 +129,19 @@ interface RedoOptions {
   name?: SongName | null;
   /** Asks MusicBrainz for what is missing. */
   lookUp?: boolean;
-  /** The tab stays when this happens during the lookup. */
-  stop?: AbortSignal;
+  /** The tab stays when the dialog is gone after the lookup, whichever way it was closed. */
+  isClosed?: () => boolean;
 }
 
 export function useRedoSong(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, lookUp, stop }: RedoOptions) => {
+    mutationFn: async ({ name, lookUp, isClosed }: RedoOptions) => {
       const { revision } = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
       if (name) remember(client, await api.patchSong(id, revision, [{ type: "setMeta", ...name }]));
       // Before the work starts, so that a busy MusicBrainz can be tried again or left out.
       if (lookUp) await api.lookUp(id);
-      stop?.throwIfAborted();
+      if (isClosed?.()) throw new RedoGivenUp();
       return api.redo(id);
     },
     onSuccess: (song) => remember(client, song),

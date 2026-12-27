@@ -173,6 +173,26 @@ test("one attempt can ask once, and a later attempt adds to the bill", async () 
   expect((await owner.song(id)).astra?.costUsd).toBeCloseTo(2 * USAGE_USD, 9);
 });
 
+test("when working it out again fails, what Astra did for the old tab is back with it", async () => {
+  const { id, lease } = await start();
+  openai.next(good(), good());
+  await interpret(lease);
+  await harness.worker.track(lease, "original", "0123456789");
+  expect((await harness.worker.complete(lease, demoSong())).status).toBe(204);
+  const { astra } = await owner.song(id);
+  expect(astra).toMatchObject({ outcome: "used", tips: ["Keep the bass going."] });
+
+  expect((await owner.send("POST", `/api/songs/${id}/redo`)).status).toBe(202);
+  expect((await owner.song(id)).astra).toBeNull();
+  await harness.worker.fail(await harness.worker.lease(["analyze"]), "analysis_failed");
+  expect(await owner.song(id)).toMatchObject({ status: "ready", astra });
+
+  // The new one replaces it as soon as it is there.
+  await owner.send("POST", `/api/songs/${id}/redo`);
+  await harness.worker.finishAnalysis();
+  expect((await owner.song(id)).astra).toBeNull();
+});
+
 test("a new analysis forgets what Astra did for the last one", async () => {
   const { id, lease } = await start();
   openai.next(good());

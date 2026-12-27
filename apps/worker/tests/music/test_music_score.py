@@ -125,6 +125,55 @@ def test_repeated_chord_sequences_become_parts() -> None:
     ]
 
 
+def parts(*form: str) -> list[tuple[str, int, int]]:
+    """Name, first bar and end of each section of a song with these chords, one for each bar."""
+    symbols = " ".join(form).split()
+    chords = [chord(symbol, bar) for bar, symbol in enumerate(symbols)]
+    return [(s.name, s.startBar, s.endBar) for s in find_sections(chords, even_bars(len(symbols)))]
+
+
+VERSE = "Em D C G Em D C D"
+CHORUS = "C Am G Bm C Am G D"
+
+
+def test_a_part_comes_back_after_a_bar_too_many() -> None:
+    assert parts(VERSE, VERSE, CHORUS, CHORUS, "Bm", VERSE, VERSE, CHORUS, CHORUS) == [
+        ("Part A", 0, 16),
+        ("Part B", 16, 33),
+        ("Part A", 33, 49),
+        ("Part B", 49, 65),
+    ]
+
+
+def test_a_bar_too_many_at_the_start_belongs_to_the_first_part() -> None:
+    assert parts("F", VERSE, CHORUS, VERSE, CHORUS)[0] == ("Part A", 0, 9)
+
+
+def test_halves_that_come_together_are_one_part() -> None:
+    first, second = "C G Am F", "Dm Bb F A"
+    verse = f"{first} {second}"
+    assert parts(verse, verse, CHORUS, verse, CHORUS) == [
+        ("Part A", 0, 16),
+        ("Part B", 16, 24),
+        ("Part A", 24, 32),
+        ("Part B", 32, 40),
+    ]
+
+
+def test_a_part_without_any_repeat_does_not_grow_without_end() -> None:
+    keys = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+    form = " ".join(keys[(bar * bar // 3 + bar) % 12] for bar in range(64))
+    assert max(end - start for _, start, end in parts(form)) <= 24
+
+
+def test_a_very_long_song_does_not_take_long() -> None:
+    rng = random.Random(1)
+    form = " ".join(rng.choice(["C", "G", "Am", "F", "Dm", "E", "Bb"]) for _ in range(800))
+    started = time.monotonic()
+    parts(form)
+    assert time.monotonic() - started < 10
+
+
 def test_without_chords_there_are_no_sections() -> None:
     assert find_sections([], even_bars(8)) == []
 
