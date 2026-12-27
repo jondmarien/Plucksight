@@ -4,6 +4,10 @@ What comes next for Plucksight, in this order. There are no dates, and the order
 
 What works today is in the [README](README.md). Notes for whoever builds one of these are in the [handoff](HANDOFF.md#open-tasks).
 
+<p align="center">
+  <img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Next: a guitar version, better capos, and choosing the key by name. After that: triplets, hammer-ons, slides and bends, Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" />
+</p>
+
 ## Next
 1. **A guitar version of songs with hardly any guitar.** Today such a song gets its chords, with a picking and a strumming part made from them, but not its riff or melody. The plan is to take those from the piano, the synth or the voice and move them to the guitar. It will be marked as arranged for guitar, so nobody mistakes it for what was played. First comes a small trial, because our note model learned from guitars only.
 2. **Better capos.** The app suggests the setup that is easiest to play. That adds a capo to some songs that have none, and misses many that have one. First comes a test with songs whose capo is known, then better suggestions.
