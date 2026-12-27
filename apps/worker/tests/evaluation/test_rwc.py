@@ -116,3 +116,25 @@ def test_only_the_labels_of_the_popular_songs_are_unpacked(
     labels = tmp_path / "labels"
     unpacked = [p.relative_to(labels).as_posix() for p in labels.rglob("*") if p.is_file()]
     assert sorted(unpacked) == ["01/beats/RWC-P/a.csv", "metadata.csv"]
+
+
+def test_labels_that_were_half_unpacked_are_fetched_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w") as archive:
+        for name in ("metadata.csv", "01/beats/RWC-P/a.csv"):
+            file = tarfile.TarInfo(f"rwc-annotations-0a1a6c3/{name}")
+            file.size = 2000
+            archive.addfile(file, io.BytesIO(b"a" * 2000))
+    whole = data.getvalue()
+    answers = [whole[:4000], whole]
+
+    def get(url: str, **_: object) -> httpx.Response:
+        return httpx.Response(200, content=answers.pop(0), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    with pytest.raises(tarfile.ReadError):
+        rwc.download_labels(tmp_path)
+    rwc.download_labels(tmp_path)
+    assert (tmp_path / "labels" / "01/beats/RWC-P/a.csv").stat().st_size == 2000

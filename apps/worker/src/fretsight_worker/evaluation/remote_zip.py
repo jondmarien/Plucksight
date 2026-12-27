@@ -43,10 +43,13 @@ class _RemoteFile(io.RawIOBase):
         end = min(self._at + len(target), self._size)
         if end <= self._at:
             return 0
-        reply = self._client.get(self._url, headers={"Range": f"bytes={self._at}-{end - 1}"})
-        reply.raise_for_status()
-        if reply.status_code != httpx.codes.PARTIAL_CONTENT:
-            raise RuntimeError(f"{self._url} does not give out parts of the file")
-        target[: len(reply.content)] = reply.content
-        self._at += len(reply.content)
-        return len(reply.content)
+        part = {"Range": f"bytes={self._at}-{end - 1}"}
+        with self._client.stream("GET", self._url, headers=part) as reply:
+            reply.raise_for_status()
+            # Looked at before reading: the answer could be the whole archive, many gigabytes.
+            if reply.status_code != httpx.codes.PARTIAL_CONTENT:
+                raise RuntimeError(f"{self._url} does not give out parts of the file")
+            content = reply.read()
+        target[: len(content)] = content
+        self._at += len(content)
+        return len(content)

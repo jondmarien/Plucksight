@@ -27,6 +27,7 @@ from fretsight_worker.evaluation.excerpts import (
     busiest,
     cut,
     cut_spans,
+    finished,
     together,
 )
 from fretsight_worker.evaluation.guitarset import LabelledNote
@@ -59,13 +60,16 @@ def download_labels(folder: Path) -> None:
         return
     reply = httpx.get(LABELS_URL, follow_redirects=True, timeout=60)
     reply.raise_for_status()
-    with tarfile.open(fileobj=io.BytesIO(reply.content)) as archive:
+    with (
+        finished(target) as unpacked,
+        tarfile.open(fileobj=io.BytesIO(reply.content)) as archive,
+    ):
         for member in archive:
             inside = PurePosixPath(member.name).relative_to(PurePosixPath(member.name).parts[0])
             wanted = "RWC-P" in inside.parts or inside.name == "metadata.csv"
             if member.isfile() and wanted:
                 member.name = str(inside)
-                archive.extract(member, target, filter="data")
+                archive.extract(member, unpacked, filter="data")
 
 
 def download(folder: Path, names: Iterable[str]) -> None:

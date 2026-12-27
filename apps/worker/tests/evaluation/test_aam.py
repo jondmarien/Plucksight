@@ -4,6 +4,7 @@ import io
 import zipfile
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 
@@ -111,3 +112,23 @@ def test_the_guitars_are_mixed_and_cut(folder: Path, monkeypatch: pytest.MonkeyP
         assert (len(sound), found_rate) == (30 * rate, rate)
         assert sound[0] == pytest.approx(level, abs=1e-3)
         assert sound[-1] == pytest.approx(0, abs=1e-3)
+
+
+def test_labels_that_were_half_unpacked_are_fetched_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("0001_segments.arff", "first")
+        archive.writestr("0001_beatinfo.arff", "second")
+    whole = data.getvalue()
+    answers = [whole.replace(b"second", b"broken", 1), whole]
+
+    def get(url: str, **_: object) -> httpx.Response:
+        return httpx.Response(200, content=answers.pop(0), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    with pytest.raises(zipfile.BadZipFile):
+        aam.download_labels(tmp_path)
+    aam.download_labels(tmp_path)
+    assert (tmp_path / "labels" / "0001_beatinfo.arff").read_text() == "second"

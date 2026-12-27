@@ -1,6 +1,15 @@
+from pathlib import Path
+
 import pytest
 
-from fretsight_worker.evaluation.excerpts import busiest, cut, cut_spans, halves, together
+from fretsight_worker.evaluation.excerpts import (
+    busiest,
+    cut,
+    cut_spans,
+    finished,
+    halves,
+    together,
+)
 from fretsight_worker.evaluation.guitarset import LabelledNote
 
 
@@ -47,3 +56,15 @@ def test_the_halves_share_no_song_and_never_change() -> None:
     assert halves(reversed(names), 20) == (tuning, held_out)
     # The split decides what has been tuned on. If this fails, no old held-out score counts.
     assert halves(names, 6) == (["017", "072", "097"], ["008", "015", "032"])
+
+
+def test_a_folder_that_was_not_finished_is_made_again(tmp_path: Path) -> None:
+    labels = tmp_path / "labels"
+    with pytest.raises(KeyboardInterrupt), finished(labels) as folder:
+        (folder / "first.csv").write_text("half")
+        raise KeyboardInterrupt
+    assert not labels.exists()
+
+    with finished(labels) as folder:
+        (folder / "second.csv").write_text("whole")
+    assert [path.name for path in tmp_path.rglob("*")] == ["labels", "second.csv"]

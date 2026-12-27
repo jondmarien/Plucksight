@@ -26,6 +26,7 @@ from fretsight_worker.evaluation.excerpts import (
     Excerpt,
     cut,
     cut_spans,
+    finished,
     together,
 )
 from fretsight_worker.evaluation.guitarset import LabelledNote
@@ -54,8 +55,8 @@ def download_labels(folder: Path) -> None:
         f"{BASE_URL}/0001-1000-annotations-v1.1.0.zip", follow_redirects=True, timeout=60
     )
     reply.raise_for_status()
-    with zipfile.ZipFile(io.BytesIO(reply.content)) as archive:
-        archive.extractall(target)
+    with finished(target) as unpacked, zipfile.ZipFile(io.BytesIO(reply.content)) as archive:
+        archive.extractall(unpacked)
 
 
 def download(folder: Path, names: Iterable[str]) -> None:

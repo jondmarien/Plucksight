@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Iterable, Sequence
+import shutil
+from collections.abc import Generator, Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +27,16 @@ class Excerpt(Take):
     """What the other instruments and the singer play. No drums."""
     stem: Path | None
     """The guitars alone, if the data set has them."""
+
+
+@contextmanager
+def finished(folder: Path) -> Generator[Path]:
+    """A place to unpack into. It only becomes `folder` if nothing goes wrong on the way."""
+    draft = folder.with_name(f"{folder.name}-unfinished")
+    shutil.rmtree(draft, ignore_errors=True)
+    draft.mkdir(parents=True)
+    yield draft
+    draft.rename(folder)
 
 
 def busiest(starts: Iterable[float], end: float) -> float:

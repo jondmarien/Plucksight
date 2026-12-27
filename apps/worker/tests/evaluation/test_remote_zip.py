@@ -1,5 +1,6 @@
 import io
 import zipfile
+from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -55,6 +56,27 @@ def test_a_server_that_only_sends_whole_files_is_an_error() -> None:
     server = Server(archive({"a.wav": b"a"}), ranges=False)
     with server.client() as client, pytest.raises(RuntimeError, match="parts"):
         open_remote(client, URL)
+
+
+def test_a_whole_file_is_refused_before_it_is_read() -> None:
+    sent: list[bytes] = []
+
+    def everything() -> Iterator[bytes]:
+        for _ in range(100):
+            sent.append(b"a" * 1000)
+            yield sent[-1]
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.method == "HEAD":
+            return httpx.Response(200, headers={"content-length": "100000"})
+        return httpx.Response(200, content=everything())
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(serve)) as client,
+        pytest.raises(RuntimeError, match="parts"),
+    ):
+        open_remote(client, URL)
+    assert not sent
 
 
 def test_a_missing_file_is_an_error() -> None:
