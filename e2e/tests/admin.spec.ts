@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, makeAdmin, scoreReady, signUp, test, toneWav, upload } from "../helpers.ts";
 
 test("only the admin can invite, and the link fills in the code", async ({ page, browser }) => {
@@ -15,6 +16,37 @@ test("only the admin can invite, and the link fills in the code", async ({ page,
   await expect(guest.getByTestId("invite-code")).toHaveValue(link.split("#")[1]!);
   await context.close();
 });
+
+/** In the storage list a long title hides neither itself nor the artist. Needs an admin with a song. */
+async function longNamesFit(page: Page): Promise<void> {
+  const artist = "The Lanterns of the Quiet Harbour";
+  await page.route(/\/api\/storage$/, async (route) => {
+    const response = await route.fetch();
+    const users = (await response.json()) as { songs: object[] }[];
+    const title =
+      "Porch Light and Other Songs for a Long Evening (Remastered 2022, Extended Version)";
+    for (const user of users) user.songs = user.songs.map((song) => ({ ...song, title, artist }));
+    await route.fulfill({ response, json: users });
+  });
+  const before = page.viewportSize();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/settings");
+    const row = page.getByTestId("stored-song").first();
+    await page.getByTestId("storage-user").filter({ has: row }).first().locator("summary").click();
+    const [title, name] = [row.getByTestId("stored-title"), row.getByTestId("stored-artist")];
+    await expect(name).toHaveText(artist);
+    for (const text of [title, name])
+      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const [above, below] = [await title.boundingBox(), await name.boundingBox()];
+    expect(below!.y).toBeGreaterThanOrEqual(above!.y + above!.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+  await page.unroute(/\/api\/storage$/);
+  if (before) await page.setViewportSize(before);
+}
 
 test("the admin deletes audio, the song says so, and new audio brings it back", async ({
   page,
@@ -36,6 +68,7 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
     [`${song.replace("/songs/", "/api/songs/")}/practice`, JSON.stringify({ place, played: null })],
   );
 
+  await longNamesFit(page);
   await page.goto("/settings");
   await expect(page.getByTestId("storage-total")).toBeVisible();
   const stored = page.getByTestId("stored-song").filter({ hasText: title });
@@ -59,37 +92,6 @@ test("the admin deletes audio, the song says so, and new audio brings it back", 
   await expect(page.getByTestId("play")).toBeEnabled();
   await expect(page.getByTestId("resume-notice")).toContainText("at 80%");
   await expect(page.getByTestId("loop-to-value")).toHaveText("4");
-});
-
-test("a long title in the storage list hides neither itself nor the artist", async ({ page }) => {
-  await signUp(page);
-  await expect(page.getByTestId("library-empty")).toBeVisible();
-  await makeAdmin(page);
-  await upload(page);
-  await scoreReady(page);
-  const artist = "The Lanterns of the Quiet Harbour";
-  await page.route(/\/api\/storage$/, async (route) => {
-    const response = await route.fetch();
-    const users = (await response.json()) as { songs: object[] }[];
-    const title =
-      "Porch Light and Other Songs for a Long Evening (Remastered 2022, Extended Version)";
-    for (const user of users) user.songs = user.songs.map((song) => ({ ...song, title, artist }));
-    await route.fulfill({ response, json: users });
-  });
-  for (const width of [390, 1280]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/settings");
-    const row = page.getByTestId("stored-song").first();
-    await page.getByTestId("storage-user").filter({ has: row }).first().locator("summary").click();
-    const [title, name] = [row.getByTestId("stored-title"), row.getByTestId("stored-artist")];
-    for (const text of [title, name])
-      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const [above, below] = [await title.boundingBox(), await name.boundingBox()];
-    expect(below!.y).toBeGreaterThanOrEqual(above!.y + above!.height - 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-  }
 });
 
 test("somebody else sees neither the invites nor the storage", async ({ page, browser }) => {
