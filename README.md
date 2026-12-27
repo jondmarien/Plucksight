@@ -39,6 +39,7 @@ Plucksight is a practice tool for guitarists, built for one person plus friends 
 - 🔁 **Practice that remembers.** Save the bars you work on, let the loop speed itself up, open the song where you stopped, and see which days you played. Keep a streak that survives a day off, and share it as a picture.
 - 🎚️ **Any six-string tuning.** Standard, Drop D, DADGAD, open tunings, or your own. Change the tuning or capo and the tab is fingered again to fit. Choose another key by its name too. The recording and YouTube stay in theirs, so that is for playing on your own. The built-in tuner gets your guitar there.
 - 💬 **A coach that rewrites the tab for you.** Say "make this easier" or "turn these bars into Travis picking". It writes new notes into the tab, shows and plays them as a preview, and you keep them or not.
+- 🔄 **New versions for old songs.** Each song knows which version of Plucksight made its tab. After an update, press "Work this song out again" to get a new one from the same recording. Add a song you already have, and Plucksight asks first.
 - ✏️ **Everything is editable.** Fix a chord, move a note to another string, nudge the sync. Print it, or save it as a Guitar Pro file.
 
 > **Treat the tab as a strong first draft, not the truth.** Even when every note is known, published methods pick the same string and fret as the real player only [58 to 72% of the time](https://arxiv.org/abs/2506.14223). That is why the editor and the simplified versions matter as much as the transcription.

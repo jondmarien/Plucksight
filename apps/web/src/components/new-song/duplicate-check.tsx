@@ -1,7 +1,7 @@
 import type { SongSummary } from "@fretsight/schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { songsQuery } from "../../lib/api/queries.ts";
 import { type Duplicate, findDuplicates, type NewSong, type SameAs } from "../../lib/duplicates.ts";
 import { formatDate } from "../../lib/format.ts";
@@ -20,11 +20,16 @@ export function useDuplicateCheck() {
   const client = useQueryClient();
   const [found, setFound] = useState<{ songs: Duplicate[]; add: () => void } | null>(null);
 
+  const looking = useRef(false);
   const before = async (added: NewSong, add: () => void): Promise<void> => {
+    // A second press while the list loads would add the song twice.
+    if (looking.current) return;
+    looking.current = true;
     // Fresh, because another device may have added it. A list that does not load stops nobody.
     const songs: SongSummary[] = await client
       .fetchQuery({ ...songsQuery, staleTime: 0, retry: false })
       .catch(() => []);
+    looking.current = false;
     const duplicates = findDuplicates(songs, added);
     if (duplicates.length === 0) add();
     else setFound({ songs: duplicates, add });
