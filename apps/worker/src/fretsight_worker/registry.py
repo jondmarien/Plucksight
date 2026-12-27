@@ -15,13 +15,14 @@ from fretsight_worker.types import (
     BeatTracker,
     ChordDetector,
     NoteTranscriber,
+    SectionNamer,
     Separator,
     Stages,
 )
 
 log = logging.getLogger(__name__)
 
-_NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia", "guitar_gaps"}
+_NEEDS_TORCH = {"demucs", "beat_this", "lv_chordia", "guitar_gaps", "songformer"}
 
 
 def build_stages(settings: Settings) -> Stages:
@@ -32,6 +33,7 @@ def build_stages(settings: Settings) -> Stages:
         chords=_chords(settings.chord_detector, device),
         notes=_notes(settings.note_transcriber, device),
         device=device,
+        sections=_sections(settings.section_namer, device),
     )
 
 
@@ -41,6 +43,7 @@ def _pick_device(settings: Settings) -> str:
         settings.beat_tracker,
         settings.chord_detector,
         settings.note_transcriber,
+        settings.section_namer,
     }
     if not chosen & _NEEDS_TORCH:
         return "cpu"
@@ -80,6 +83,10 @@ def _notes(name: str, device: str) -> NoteTranscriber:
     if name == "basic_pitch":
         return _adapter("basic_pitch", "BasicPitchTranscriber")()
     return _adapter("guitar_gaps", "GuitarGapsTranscriber")(device)
+
+
+def _sections(name: str, device: str) -> SectionNamer | None:
+    return _adapter("song_former", "SongFormerSections")(device) if name == "songformer" else None
 
 
 def _adapter(module: str, name: str) -> Any:

@@ -20,6 +20,7 @@ from fretsight_worker.music.arrange import ORIGINAL, arrange
 from fretsight_worker.music.for_guitar import ARRANGED, with_bass
 from fretsight_worker.music.grid import build_bars
 from fretsight_worker.music.interpretation import (
+    heard_sections,
     interpreted_chords,
     interpreted_sections,
     real_notes,
@@ -29,7 +30,7 @@ from fretsight_worker.music.quantize import quantize_notes, snap_chords
 from fretsight_worker.music.sections import find_sections
 from fretsight_worker.music.suggest import starting_setup, suggest
 from fretsight_worker.music.theory import NO_CHORD, key_uses_flats, transpose_symbol
-from fretsight_worker.types import BeatGrid, RawChord, RawNote
+from fretsight_worker.types import BeatGrid, RawChord, RawNote, RawSection
 
 
 @dataclass(frozen=True)
@@ -58,12 +59,15 @@ def build_score(
     *,
     interpretation: Interpretation | None = None,
     for_guitar: bool = False,
+    sections: Sequence[RawSection] = (),
 ) -> Score:
     """Bars, chords, a tuning and three arrangements from what the models heard.
 
     An `interpretation` has the last word on chords, false notes and section names, and an opinion
     on the tuning and the simplified versions. Its beats count in `grid.beats_ms` and its false
     notes in `notes`, so both must be in the order in which they were sent.
+
+    `sections` are the parts by their sound, for when there is no interpretation that names them.
 
     `for_guitar` says that the notes are from other instruments and make a new part for the guitar.
 
@@ -93,7 +97,7 @@ def build_score(
     if not grid_notes:
         warnings.append("No guitar notes were found, so the original version is empty.")
 
-    sections = interpreted_sections(interpretation, grid.beats_ms, bars) if interpretation else []
+    named = interpreted_sections(interpretation, grid.beats_ms, bars) if interpretation else []
     suggestions = suggest(
         grid_notes, events, bars, hint=interpretation.tuningHint if interpretation else None
     )
@@ -114,7 +118,7 @@ def build_score(
         key=key,
         bars=bars,
         sync_points=sync_points,
-        sections=sections or find_sections(events, bars),
+        sections=named or heard_sections(sections, bars) or find_sections(events, bars),
         chords=arranged.chords,
         tuning=tuning,
         capo=capo,

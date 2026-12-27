@@ -404,6 +404,7 @@ ${heading(905, 104, "LATER, MAYBE", { anchor: "middle" })}${constellation}
 ${text(806, 236, "Desktop app", 21, { anchor: "middle", weight: 600 })}${text(806, 261, "one download", 19, { anchor: "middle", fill: "#c5d9cc" })}
 ${text(1004, 292, "Android app", 21, { anchor: "middle", weight: 600 })}${text(1004, 317, "same server", 19, { anchor: "middle", fill: "#c5d9cc" })}
 
+${small(508, 612, "Parts that share their chords", "Told apart by how they sound", true)}
 ${small(676, 612, "Testing and polish", "A round through the whole app")}
 ${small(560, 694, "Intel and AMD graphics cards", "Drafted, not tried on a real card yet", true)}
 ${heading(1136, 700, "AFTER THAT", { anchor: "end" })}

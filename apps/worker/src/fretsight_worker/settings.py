@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     chord_detector: Literal["lv_chordia", "template"] = "lv_chordia"
     note_transcriber: Literal["guitar_gaps", "basic_pitch"] = "guitar_gaps"
     """`basic_pitch` finds fewer of the right notes, but is much faster without a graphics card."""
+    section_namer: Literal["chords", "songformer"] = "chords"
+    """`chords` compares them and says Part A and Part B. `songformer` listens, and says Verse and
+    Chorus without an AI key. That is a download of 2.8 GB, and about 50 seconds a song without a
+    graphics card. The weights may not be used commercially."""
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
 
     ytdlp_enabled: bool = False

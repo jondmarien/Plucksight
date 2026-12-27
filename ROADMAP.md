@@ -5,7 +5,7 @@ What comes next for Plucksight, in this order. There are no dates, and the order
 What works today is in the [README](README.md). Notes for whoever builds one of these are in the [handoff](HANDOFF.md#open-tasks).
 
 <p align="center">
-  <img alt="A night road that is the neck of a guitar, from a cabin up to the moon. You are here: version 0.1.4. Done, in 0.1.4: working out a song again, and song details read from your file. Done, in 0.1.3: a guitar version of songs without a guitar, and choosing the key. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" />
+  <img alt="A night road that is the neck of a guitar, from a cabin up to the moon. You are here: version 0.1.4. Done, in 0.1.4: working out a song again, and song details read from your file. Done, in 0.1.3: a guitar version of songs without a guitar, and choosing the key. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, telling parts apart that share their chords, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" />
 </p>
 
 ## Done
@@ -27,6 +27,7 @@ What is finished stays here, the newest first.
 
 ## After that
 - **Graphics cards from Intel and AMD.** Drafted, and never tried on a real card. AMD on Windows is not planned for now.
+- **Tell parts apart that share their chords.** The app finds the parts of a song by their chords, so a song on one loop is one long part, also when it clearly has a verse and a chorus. An AI can name them, and so can [SongFormer](README.md#verses-and-choruses-without-an-ai), which is large and off by default. This is about doing it for everybody: by what is sung, and by which instruments play.
 - **A round of testing and polish** through the whole app.
 
 ## Later, maybe

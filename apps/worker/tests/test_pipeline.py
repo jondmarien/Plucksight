@@ -23,6 +23,7 @@ from fretsight_worker.types import (
     BeatGrid,
     RawChord,
     RawNote,
+    RawSection,
     StageError,
     Stages,
     Stems,
@@ -102,6 +103,22 @@ class NotesIn(Fake):
         self.heard.append(guitar.path.stem)
         count = 16 if guitar.path.stem in self.sounds else 0
         return [RawNote(500 * i, 500 * i + 450, 76 + i % 3, 0.9) for i in range(count)]
+
+
+class NamesParts(Fake):
+    """Hears a verse and a chorus, or fails."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.asked = 0
+
+    def find(self, audio: Audio, report) -> list[RawSection]:
+        self.asked += 1
+        report(0.5)
+        if self.error:
+            raise self.error
+        # A little off the bar line.
+        return [RawSection(0, "Verse"), RawSection(4150, "Chorus")]
 
 
 class DoubtfulNotes(Fake):
@@ -282,6 +299,37 @@ def test_a_broken_interpreter_costs_nothing_but_a_warning(tmp_path: Path) -> Non
     state = analyze(tmp_path, stages(), pipeline={"interpreter": lambda _: Broken()})
     warnings = state.completed.analysis.provenance.warnings
     assert any("Plucky did not check" in warning for warning in warnings)
+
+
+def test_parts_get_the_names_of_what_they_sound_like(tmp_path: Path) -> None:
+    song = analyze(tmp_path, stages(sections=NamesParts())).completed.analysis
+    assert [(s.name, s.startBar, s.endBar) for s in song.sections] == [
+        ("Verse", 0, 2),
+        ("Chorus", 2, 4),
+    ]
+    assert "sections" in [stage.stage for stage in song.provenance.stages]
+
+
+def test_names_from_the_interpreter_come_first_and_save_the_listening(tmp_path: Path) -> None:
+    namer = NamesParts()
+    answer = interpretation(sections=[{"startBeat": 0, "name": "Bridge"}])
+    song = analyze(tmp_path, stages(sections=namer), interpretation=answer).completed.analysis
+    assert [s.name for s in song.sections] == ["Bridge"]
+    assert namer.asked == 0
+    # It may have checked the song without naming any.
+    analyze(tmp_path, stages(sections=namer), interpretation=interpretation())
+    assert namer.asked == 1
+
+
+@pytest.mark.parametrize(
+    "error", [StageError("analysis_failed", "ran out of memory"), ValueError("odd weights")]
+)
+def test_when_the_names_fail_the_parts_have_letters(tmp_path: Path, error: Exception) -> None:
+    state = analyze(tmp_path, stages(sections=NamesParts(error)))
+    assert state.failed is None
+    song = state.completed.analysis
+    assert all(s.name.startswith("Part ") for s in song.sections)
+    assert any("have letters" in warning for warning in song.provenance.warnings)
 
 
 def test_the_sound_never_leaves_the_worker_for_the_check(tmp_path: Path) -> None:

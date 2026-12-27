@@ -17,6 +17,7 @@ def test_builds_the_defaults() -> None:
     names = [stages.separator.name, stages.beats.name, stages.chords.name, stages.notes.name]
     assert names == ["demucs-htdemucs_6s", "beat-this-final0", "lv-chordia", "guitar-gaps"]
     assert stages.device == "cpu"
+    assert stages.sections is None
 
 
 def test_builds_every_alternative() -> None:
@@ -36,6 +37,9 @@ def test_builds_every_alternative() -> None:
         "basic-pitch-onnx",
     ]
     assert registry.build_stages(settings(separator="none")).separator.name == "none"
+    by_sound = registry.build_stages(settings(section_namer="songformer")).sections
+    assert by_sound is not None
+    assert by_sound.name == "songformer"
 
 
 def test_the_log_names_the_graphics_card(

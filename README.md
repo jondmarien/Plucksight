@@ -336,11 +336,27 @@ A 4-minute song takes about **1.5 minutes on 4 cores of a recent Xeon** (measure
 | Chords | lv-chordia | MIT | chroma templates |
 | Notes | [guitar-gaps](https://huggingface.co/xavriley/midi-transcription-models), trained on guitar | MIT, but trained on [data for non-commercial research](https://aim-qmul.github.io/GAPS) | Basic Pitch |
 | Strings and frets | Our own search | [Ours](LICENSE) | |
+| Parts of the song | Our own, by the chords | [Ours](LICENSE) | [SongFormer](https://github.com/ASLP-lab/SongFormer), by the sound: CC BY 4.0, and the MuQ in it CC BY-NC 4.0 |
 
 > [!WARNING]
 > **The default separation model probably is not free for commercial use,** and neither is this app. The model's author says the licence is ["not clear"](https://github.com/adefossez/demucs#license) and likely non-commercial. Weights are downloaded when you run the app and are never part of this repo. That is one reason why this app is free and stays free.
 
 When is a CPU not enough? When several people queue songs at once, or you want a heavier model. [The research notes](docs/research/2026-12-24-stack.md) compare Modal, RunPod, Cloud Run and others, at roughly 2 cents a song.
+
+### Verses and choruses without an AI
+
+Plucksight finds the parts of a song by their chords, and calls them Part A and Part B. Plucky or your own AI gives them real names. If you have neither, SongFormer can do it. It is a model that listens to the song on your own computer, and nothing leaves it. Put this in `.env`, and start Plucksight again:
+
+```bash
+SECTION_NAMER=songformer
+```
+
+- **It is large, so it is off by default.** The first song downloads 2.8 GB. After that it needs up to 2.6 GB of memory for a 4-minute song and 3.4 GB for a 14-minute one, and for 4 minutes about 50 seconds on 4 cores of a recent Xeon (measured). We have not timed it on a graphics card.
+- **It is good, not perfect.** On six songs that people had labelled, 94% of the choruses were called that, and 75% of the verses. When it says chorus, it is right three times out of four.
+- **An AI comes first.** Where Plucky names the parts, SongFormer does not run. If SongFormer fails, the parts have letters as before.
+- **Not for commercial use,** like the rest of Plucksight: that is the licence of [MuQ](https://github.com/tencent-ailab/MuQ), which is a part of it.
+
+Songs that are there already get the names with **Work it out again**.
 
 ## 🎤 Lyrics
 
@@ -615,7 +631,7 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 Used for real on Windows with an NVIDIA GPU. Not tried yet: the guitar version on real songs, Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 <p align="center">
-  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. You are here: version 0.1.4. Done, in 0.1.4: working out a song again, and song details read from your file. Done, in 0.1.3: a guitar version of songs without a guitar, and choosing the key. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
+  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. You are here: version 0.1.4. Done, in 0.1.4: working out a song again, and song details read from your file. Done, in 0.1.3: a guitar version of songs without a guitar, and choosing the key. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, telling parts apart that share their chords, testing and polish. Later, maybe: a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
 </p>
 
 Done:

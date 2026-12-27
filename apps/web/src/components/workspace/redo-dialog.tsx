@@ -80,7 +80,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               <dd className="mt-2" data-testid="redo-loses-check">
                 <strong>And what Plucky did for this tab:</strong> it corrected chords and notes,
                 and gave the parts names like Verse and Chorus. It has no AI that checks new tabs
-                now, so the new parts will be called Part A and Part B. To keep such names,{" "}
+                now, so the new parts can end up as Part A and Part B. To keep such names,{" "}
                 <Link to="/settings" className="link">
                   set one up in Settings
                 </Link>{" "}
