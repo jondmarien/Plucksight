@@ -441,6 +441,11 @@ export class SongService {
       ...(kind === "analyze" ? { status: "queued" as const, astra: null } : {}),
     });
     this.deps.jobs.enqueue(tx, { songId: row.id, ownerId: row.ownerId, kind });
+    if (kind === "analyze" && row.analysis && row.astra)
+      tx.update(job)
+        .set({ astraBefore: row.astra })
+        .where(and(eq(job.songId, row.id), eq(job.kind, kind)))
+        .run();
   }
 
   #analysis(row: SongRow, revision: number): SongAnalysis {

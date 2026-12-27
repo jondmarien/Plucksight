@@ -197,6 +197,26 @@ test("it says when the new tab comes without what Plucky did", async ({ songPage
   const loses = page.getByTestId("redo-loses-check");
   await expect(loses).toContainText("Part A and Part B");
   await expect(page.getByTestId("redo-version")).not.toContainText("much the same");
+  const api = page.url().replace("/songs/", "/api/songs/");
+  // Going there while the song is looked up keeps the tab, like closing the dialog does.
+  let redone = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/redo")) redone++;
+  });
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/look-up$/, async (route) => {
+    await held;
+    await route.fulfill({ json: (await (await page.request.get(api)).json()) as object });
+  });
+  await page.getByTestId("redo-artist").fill("June");
+  await page.getByTestId("confirm-redo").click();
+  await expect(page.getByTestId("redo-dialog").getByRole("status")).toContainText("often busy");
   await loses.getByRole("link", { name: "set one up in Settings" }).click();
   await expect(page).toHaveURL(/\/settings/);
+  const answered = page.waitForResponse(/\/look-up$/);
+  answer();
+  await answered;
+  await page.waitForTimeout(300);
+  expect(redone).toBe(0);
 });

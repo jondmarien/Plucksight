@@ -24,8 +24,8 @@ interface AttachAudioProps {
   lookUp?: boolean;
   /** Who plays it, for a song and a file that do not say. */
   artist?: string | null;
-  /** Nothing is sent when this happens during the lookup. */
-  stop?: AbortSignal;
+  /** Nothing is sent when this is so after the lookup. */
+  isClosed?: () => boolean;
   children: ReactNode;
 }
 
@@ -36,7 +36,7 @@ export function AttachAudio({
   rename = false,
   lookUp = false,
   artist = null,
-  stop,
+  isClosed,
   children,
 }: AttachAudioProps) {
   const { data: config } = useQuery(configQuery);
@@ -88,7 +88,7 @@ export function AttachAudio({
               rename,
               lookUp,
               artist,
-              ...(stop && { stop }),
+              ...(isClosed && { isClosed }),
               onProgress: setSent,
             });
           }}
