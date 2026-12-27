@@ -18,8 +18,8 @@ Check a real share of [plucksight.app](https://www.plucksight.app/) once the cha
 | --- | --- | --- |
 | **Local models and other AI services** instead of an OpenAI key | Done, waits for Jon. Best tried once on a real PC with a graphics card | [50](https://github.com/jondmarien/Plucksight/pull/50) |
 | Link preview, home page and tour of the demo | **On `main`** since 2026-12-26 | [48](https://github.com/jondmarien/Plucksight/pull/48) |
-| **Accuracy with a full band. Take this one next,** decided by Jon on 2026-12-26 | Draft: a way to measure, and first results on real recordings: **chords are good, single notes are not** | `feat/full-band-accuracy` |
-| **A guitar version of songs without a guitar.** Next after the full band, decided by Jon on 2026-12-26 | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
+| Accuracy with a full band | **Stopped by Jon** on 2026-12-26. Three changes failed on held-out songs and were taken out. The measure stays | `feat/full-band-accuracy`, [result](docs/superpowers/plans/2026-12-26-next-tasks.md#result-on-the-held-out-half) |
+| **A guitar version of songs without a guitar.** Take this one next, decided by Jon on 2026-12-26 | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
 | **A test for capos,** then better capos. After the guitar version | Not started, needs songs with a known capo | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos) |
 | **Change the key** of a song, asked for by Jon | Not started | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
 | Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |

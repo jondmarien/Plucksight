@@ -10,14 +10,33 @@ For an agent that picks up one of the tasks in "Open tasks" of [HANDOFF.md](../.
 - A change in `music/` is scored on GuitarSet before and after. On `main`: notes 0.862, chord root 0.833, same string 0.619, standard without capo 0.733.
 
 ## Accuracy with a full band
-**Branch `feat/full-band-accuracy`.** **This is the next task after local models.** The branch has a new way to measure. It has no tests of its own yet, was reviewed by nobody, and `ruff` finds three small things.
+**Stopped by Jon on 2026-12-26. Do not tune the notes of whole bands any further.** Three changes were tried, none held up, and the app hears songs as it did before. What stays is the measure, with tests.
+
+### Result on the held-out half
+Notes as written in the tab, separated guitar, F1 within 100 ms, 30 seconds of each song. The rule was fixed before anybody scored these songs: a gain of at least 0.01 over both sets that is surely above 0, and no loss in either set.
+
+| Change | `rwc`, 30 songs | `aam`, 12 songs | Both | |
+| --- | --- | --- | --- | --- |
+| Before | 0.424 | 0.572 | 0.466 | |
+| 1. Hear left, right and middle of a wide guitar, keep what two of them hear | +0.0136 | 0 | +0.0097 | failed by 0.0003 |
+| 2. Listen to all but the singer, the bass and the drums when the guitar is under 1 % of the energy | +0.0083 | -0.0078 | +0.0037 | failed |
+| 3. Drop overtones only high up the neck | +0.0007 | +0.0011 | +0.0009 | failed |
+| All three | +0.0215 | -0.0079 | +0.0131 | failed: `aam` got worse |
+
+- **On the tuning half all three together had gained 0.040.** That is why there is a held-out half.
+- **Nothing removes the notes that nobody played.** Rules and small classifiers on loudness, length, overtones and the other stems gained up to 0.009 on real recordings, and mostly by keeping more notes. Tuned on `aam`, they took `rwc` from 0.38 down to between 0.21 and 0.28.
+- **The biggest loss is the separation.** On `aam`, tuning half, the same note model gets 0.79 from the true guitar and 0.45 from the separated one.
+- Change 1 helped 21 real recordings and hurt 7. `aam` cannot show it, because its guitars are mono. If anybody comes back to it, test it on songs that were not used yet, and do not move the rule. The code is in the history: `a0d3c98`, `d4a1505` and `7723dac`, taken out again in one commit.
+- Not finished when Jon stopped: the review of the code for the measure, and the time and memory for long songs.
+
+### What the measure is
 - `rwc.py`: real recordings made for research, labels by ear, CC BY-NC 4.0. Our beat and chord models were trained on these songs, so only the notes say much.
 - `aam.py`: songs made by a program with samples of real instruments, exact labels, and the guitar on its own, CC BY 4.0. None of our models knows it, says the draft.
 - `full_band.py`: 30 seconds of 60 and 24 songs, in a half for tuning and a half that is held out. It compares the mix, the separated guitar and the true guitar. `remote_zip.py` fetches single songs, so it takes about 1 GB and not the whole sets.
 - Separating 30 seconds took 7 to 8 s on 4 processor cores.
 
 ### First results, 2026-12-26
-The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half. The held-out half was not touched.
+The app as it is on `main`, without Plucky, on 30 seconds of real recordings from `rwc`, all 30 songs of the tuning half.
 
 | | Score |
 | --- | --- |
@@ -30,8 +49,8 @@ The app as it is on `main`, without Plucky, on 30 seconds of real recordings fro
 
 - **For a real band the app is good for chords and playing along, and weak for single notes.** The 0.79 in the older notes comes from a made-up band that is much easier.
 - **Chords and beats are flattered:** both models were trained on these songs.
-- **Use 100 ms.** In 25 of 30 songs the labels are 20 to 160 ms later than the notes we hear, so 50 ms punishes right notes. One song seems to be labelled an octave off. Most songs have two to six guitars, and we write one part.
-- **Start with notes that nobody played.** Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. Some of those will be gaps in the labels. Many real notes are missed too.
+- **Use 100 ms.** An older note here said that the labels are 20 to 160 ms late and that one song is an octave off. Both were wrong: measured from the sound, 28 of 30 songs are within 20 ms. Most songs have two to six guitars, and we write one part.
+- Of 6823 notes we heard, 50 % are the guitar's, 13 % are played by another instrument, and 37 % are in no label at all. About a sixth of those are probably gaps in the labels. Many real notes are missed too.
 
 **Tried and dropped: [dettato](https://github.com/kobimusic/dettato),** a small model for all instruments (Apache-2.0). On 5 songs, within 50 ms:
 
@@ -44,12 +63,8 @@ The app as it is on `main`, without Plucky, on 30 seconds of real recordings fro
 
 It finds nearly everything and invents a lot, knows no strings, and needs about 2 s for each second of music on 4 cores. As a filter it helped a little. Jon stopped it there. [MuScriptor](https://huggingface.co/MuScriptor/muscriptor-large) (weights CC BY-NC 4.0) was not tried. Large chat models such as MiniMax or Tencent's Hy take no sound at all.
 
-**What only Jon can tell:** five songs they can play, from their own files, with a few words about tuning, chords, tempo, and the first bar that is wrong.
-
-Left to do: check both licences again, tests, the 100 ms and the octave, and the numbers of `aam`. After that, find out where the errors come from (separation, other instruments heard as guitar, the note model, chords, beats) before changing anything. **Ship a change only if the held-out half gets clearly better and GuitarSet does not get worse.** A good measure and an honest report are enough. Leave `_snap` and `quantize_notes` alone, triplets change them. The data stays out of the repository.
-
 ## A guitar version of songs without a guitar
-**Next after the full band.** Jon hoped the app would turn any song into guitar tabs, also one with almost no guitar in it.
+**Take this one next.** Jon hoped the app would turn any song into guitar tabs, also one with almost no guitar in it.
 
 **What the app does today,** seen in one of Jon's songs with almost no guitar: "Original" has 57 notes in 4 minutes, in 16 of 86 bars. "Simple picking" and "Simple strumming" come from the chords, and have notes in 83 of 86 bars. The chords F, Am and G agree with a chord sheet online. So the chords are there. The riff and the melody are not.
 
@@ -59,7 +74,7 @@ How it could work:
 3. Label it as arranged for guitar, so nobody mistakes it for what was really played.
 
 - **Try it on a few songs before building any screens.** The note model learned from guitars, so synths and voices may come out messy.
-- `feat/full-band-accuracy` has a change that listens to everything but the singer, the bass and the drums when the guitar is very faint. See there whether it was kept, and start from it.
+- Commit `d4a1505` listens to everything but the singer, the bass and the drums when the guitar is very faint. It was taken out, because it did not help to write down a guitar part. For an arrangement it can still be a start.
 - `aam` has exact labels for every instrument, so it can measure step 1. Nothing measures yet whether an arrangement is good to play. Only Jon can tell.
 
 ## A test for capos
