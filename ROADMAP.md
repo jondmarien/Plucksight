@@ -5,17 +5,19 @@ What comes next for Plucksight, in this order. There are no dates, and the order
 What works today is in the [README](README.md). Notes for whoever builds one of these are in the [handoff](HANDOFF.md#open-tasks).
 
 <p align="center">
-  <img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Next: a guitar version, better capos, and choosing the key by name. After that: triplets, hammer-ons, slides and bends, Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" />
+  <img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Built, new in 0.1.3: a guitar version of songs without a guitar, and choosing the key by name. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" />
 </p>
 
+## New in 0.1.3
+- **A guitar version of songs with hardly any guitar.** The tab has what the other instruments or the singer play, moved to the guitar, with the bass of the chords. It is called "Arranged for guitar", so nobody mistakes it for what was played. This is a first version: we measured it on songs made by a program and not yet on real ones. Flutes, clarinets and voices are its weak spots.
+- **Choose the key by its name,** and correct a key that the app got wrong. The recording and YouTube stay in their own key, so the tab will not match them while you play along.
+
 ## Next
-1. **A guitar version of songs with hardly any guitar.** Today such a song gets its chords, with a picking and a strumming part made from them, but not its riff or melody. The plan is to take those from the piano, the synth or the voice and move them to the guitar. It will be marked as arranged for guitar, so nobody mistakes it for what was played. First comes a small trial, because our note model learned from guitars only.
-2. **Better capos.** The app suggests the setup that is easiest to play. That adds a capo to some songs that have none, and misses many that have one. First comes a test with songs whose capo is known, then better suggestions.
-3. **Choose the key by its name,** instead of counting semitones, and correct a key that the app got wrong. The recording stays in its own key, so the tab will not match it while you play along. That goes for YouTube playback too.
+1. **Better capos.** The app suggests the setup that is easiest to play. That adds a capo to some songs that have none, and misses many that have one. First comes a test with songs whose capo is known, then better suggestions.
+2. **Triplets.** Rhythm is written in sixteenths today. A first half exists as a draft.
+3. **Hammer-ons, slides and bends.** First set by hand in the editor, then found by the app where it is right often enough. Needs the triplets.
 
 ## After that
-- **Triplets.** Rhythm is written in sixteenths today. A first half exists as a draft.
-- **Hammer-ons, slides and bends.** First set by hand in the editor, then found by the app where it is right often enough. Needs the triplets.
 - **Graphics cards from Intel and AMD.** Drafted, and never tried on a real card. AMD on Windows is not planned for now.
 - **A round of testing and polish** through the whole app.
 

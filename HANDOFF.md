@@ -4,10 +4,10 @@ Plucksight is a guitar practice app that people run themselves: **free to self-h
 
 **Read first:** [AGENTS.md](AGENTS.md) (the rules) · [design](docs/superpowers/specs/2026-12-24-fretsight-design.md) · [research and measurements](docs/research/2026-12-24-stack.md) · [speed](docs/research/2026-12-26-speed.md)
 
-## Where things stand, 2026-12-26
+## Where things stand, 2026-12-27
 No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.md) says the same for people who use the app: when the order changes here, change it there and in the README too. The picture in both does not follow by itself: change the words in `e2e/roadmap-picture.ts`, run `bun e2e/roadmap-picture.ts`, and look at the result.
 
-**The newest release is [`v0.1.2`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.2),** made by Jon on 2026-12-27 (UTC). It has the own AI for the coach and the guided demo.
+**The newest release is [`v0.1.3`](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3),** made by Jon on 2026-12-27 (UTC). It has the guitar version of songs without a guitar and the key by its name.
 
 **The link preview is live** at [plucksight.app](https://www.plucksight.app/): the tags are in the page and the picture loads. Nobody has looked at a real share on a social site yet, and those can keep the old preview for a while.
 
@@ -17,9 +17,8 @@ No feature is half done on `main`. What is open is below. [ROADMAP.md](ROADMAP.m
 | Task | State | Where |
 | --- | --- | --- |
 | Accuracy with a full band | **Stopped by Jon** on 2026-12-26. Three changes failed on held-out songs and were taken out. The measure stays | [52](https://github.com/jondmarien/Plucksight/pull/52), [result](docs/superpowers/plans/2026-12-26-next-tasks.md#result-on-the-held-out-half) |
-| **A guitar version of songs without a guitar** | First version built and measured on made-up songs. **Jon has to hear it on real ones** | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
+| **A guitar version of songs without a guitar** | First version in `v0.1.3`, measured on made-up songs. **Jon has to hear it on real ones** | [55](https://github.com/jondmarien/Plucksight/pull/55), [56](https://github.com/jondmarien/Plucksight/pull/56), [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-guitar-version-of-songs-without-a-guitar) |
 | **A test for capos,** then better capos. **Take this one next** | Not started, needs songs with a known capo | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#a-test-for-capos) |
-| **Change the key** of a song, asked for by Jon | Built: by name, and correcting a wrong one | [notes](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
 | Triplets | Draft: the worker's half. **Not fit for `main`**, the score writer cannot show them yet | `feat/triplets` |
 | Hammer-ons, slides and bends | Not started, needs the triplets | |
 | Graphics cards from Intel and AMD | Draft: packages and tests, no code | `feat/intel-amd-gpus` |
@@ -55,6 +54,14 @@ Then, only when Jon says so: title, artist, album and cover read from the tags o
 | [43](https://github.com/jondmarien/Plucksight/pull/43), [46](https://github.com/jondmarien/Plucksight/pull/46) | Ready-made Docker images, the `setup` command and the release workflow, then the fix for ARM |
 | [48](https://github.com/jondmarien/Plucksight/pull/48) | The home page and guided tour of the demo, the link preview and the new videos |
 | [50](https://github.com/jondmarien/Plucksight/pull/50) | An AI of one's own for the coach, instead of an OpenAI key |
+
+On 2026-12-27:
+
+| Pull request | What |
+| --- | --- |
+| [52](https://github.com/jondmarien/Plucksight/pull/52) | The measure for whole bands, and the three changes that failed |
+| [53](https://github.com/jondmarien/Plucksight/pull/53), [54](https://github.com/jondmarien/Plucksight/pull/54) | The roadmap, and its picture |
+| [55](https://github.com/jondmarien/Plucksight/pull/55), [56](https://github.com/jondmarien/Plucksight/pull/56) | The guitar version of songs without a guitar, and the key: [by its name, and correcting a wrong one](docs/superpowers/plans/2026-12-26-next-tasks.md#change-the-key) |
 
 The [streak](docs/superpowers/specs/2026-12-26-streak-design.md) and the practice tools ([29](https://github.com/jondmarien/Plucksight/pull/29)) are on `main` too.
 

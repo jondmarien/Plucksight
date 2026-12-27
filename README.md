@@ -590,18 +590,19 @@ It reached its expiry date. Attach the file again to rebuild the play-along trac
 
 **First version.** Everything on this page is built, and CI tests it on Windows and Linux. It is young, so expect rough edges.
 
-Used for real on Windows with an NVIDIA GPU. Not tried yet: Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
+Used for real on Windows with an NVIDIA GPU. Not tried yet: the guitar version on real songs, Apple GPUs, playback from a real YouTube embed, Firefox, Safari, real phones, and the tuner with a real guitar.
 
 <p align="center">
-  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Next: a guitar version, better capos, and choosing the key by name. After that: triplets, hammer-ons, slides and bends, Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
+  <a href="ROADMAP.md"><img alt="A night road that is the neck of a guitar, from a cabin up to the moon. Built, new in 0.1.3: a guitar version of songs without a guitar, and choosing the key by name. Next: better capos, then triplets, then hammer-ons, slides and bends. After that: Intel and AMD graphics cards, testing and polish. Later, maybe: song details from the file, a desktop app, an Android app." src="docs/assets/roadmap.webp" width="720" /></a>
 </p>
+
+**New in [0.1.3](https://github.com/jondmarien/Plucksight/releases/tag/v0.1.3):** a guitar version of songs with hardly any guitar, and choosing the key by its name.
 
 Next, in this order. The [roadmap](ROADMAP.md) has the rest, and what is not planned:
 
-- [ ] **A guitar version of songs with hardly any guitar,** with the riff or the melody and not only the chords.
 - [ ] **Better capos.** Today they are guesses, and often wrong.
-- [ ] **Choose the key by its name,** and correct a wrong one.
 - [ ] **Triplets, then hammer-ons, slides and bends.** Rhythm is written in sixteenths, and playing techniques are not detected yet.
+- [ ] **Graphics cards from Intel and AMD.**
 
 ## 📚 Docs
 

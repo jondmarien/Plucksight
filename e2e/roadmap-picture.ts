@@ -171,12 +171,12 @@ function pianoCrossing({ s }: Place): string {
     g += `<path d="${strip(b - 72, b, -1.13 + i * 0.283 - 0.1, -1.13 + i * 0.283 + 0.07)}" fill="#15211f"/>`;
   return g;
 }
-function capo(place: Place): string {
+function capo(place: Place, size: number): string {
   const [x, y] = across(place, -1.42);
   const [x1, y1] = across(place, 1.36);
   const angle = (Math.atan2(place.ny, place.nx) * 180) / Math.PI;
-  const len = Math.hypot(x1 - x, y1 - y);
-  return `<g transform="translate(${r1(x)} ${r1(y)}) rotate(${r1(angle)})">
+  const len = Math.hypot(x1 - x, y1 - y) / size;
+  return `<g transform="translate(${r1(x)} ${r1(y)}) rotate(${r1(angle)}) scale(${size})">
     <rect x="4" y="-3" width="${r1(len)}" height="26" rx="10" fill="#050d0c" opacity=".55"/>
     <rect x="0" y="-15" width="${r1(len)}" height="28" rx="11" fill="url(#metal)"/>
     <rect x="10" y="7" width="${r1(len - 20)}" height="8" rx="4" fill="#23302d"/>
@@ -184,13 +184,13 @@ function capo(place: Place): string {
     <path d="M${r1(len - 16)} -13q34 -4 38 24q2 20 -12 38l-13 -6q10 -16 7 -30q-3 -12 -18 -10z" fill="url(#metal)"/>
     <circle cx="${r1(len - 9)}" cy="-1" r="6.5" fill="#8b4a18"/><circle cx="${r1(len - 9)}" cy="-1" r="2.6" fill="#ffd9a3"/></g>`;
 }
-function keySign(x: number, y: number): string {
+function keySign(x: number, y: number, size: number): string {
   const board = (top: number, width: number, key: string, fill: string): string => {
     const way = Math.sign(width);
     const d = `M0 ${top}h${width}l${15 * way} 15 ${-15 * way} 15h${-width}z`;
     return `<path d="${d}" fill="${fill}" stroke="#0a1f1c" stroke-width="2.5"/>${text(width / 2 + 3 * way, top + 22.5, key, 21, { serif: true, fill: "#2b2118", anchor: "middle" })}`;
   };
-  return `<g transform="translate(${x} ${y})"><ellipse cx="0" cy="4" rx="26" ry="6" fill="#05110f" opacity=".6"/><rect x="-5" y="-132" width="10" height="136" rx="3" fill="#6d3a22" stroke="#0a1f1c" stroke-width="2"/>${board(-124, 48, "G", "#ff9a36")}${board(-88, -40, "D", "#faf6ea")}${board(-52, -48, "Em", "#faf6ea")}</g>`;
+  return `<g transform="translate(${x} ${y}) scale(${size})"><ellipse cx="0" cy="4" rx="26" ry="6" fill="#05110f" opacity=".6"/><rect x="-5" y="-132" width="10" height="136" rx="3" fill="#6d3a22" stroke="#0a1f1c" stroke-width="2"/>${board(-124, 48, "G", "#ff9a36")}${board(-88, -40, "D", "#faf6ea")}${board(-52, -48, "Em", "#faf6ea")}</g>`;
 }
 function triplet(x: number, y: number): string {
   let g = `<ellipse cx="44" cy="8" rx="66" ry="8" fill="#05110f" opacity=".45"/>`;
@@ -216,17 +216,34 @@ const spark = (x: number, y: number, size: number): string =>
   `<path transform="translate(${x} ${y}) scale(${size})" d="M0-10Q1.4-1.4 10 0Q1.4 1.4 0 10Q-1.4 1.4-10 0Q-1.4-1.4 0-10Z" fill="#fff3cf"/>`;
 
 // ---------- signs
-const badge = (x: number, y: number, n: number, hot: boolean): string =>
-  `<circle cx="${x}" cy="${y}" r="25" fill="${hot ? "#2b2118" : "#ff9a36"}"/>${text(x, y + 10, String(n), 28, { serif: true, fill: hot ? "#ffb04d" : "#2b2118", anchor: "middle" })}`;
 interface Sign {
-  n: number;
+  /** Its place in the order. Without one, it is built. */
+  n?: number;
   title: string;
   lines: string[];
+  /** The one that comes next. */
   hot?: boolean;
+  /** Smaller with distance. */
+  scale?: number;
 }
-function sign(x: number, y: number, w: number, { n, title, lines, hot = false }: Sign): string {
+function sign(x: number, y: number, w: number, about: Sign): string {
+  const { n, title, lines, hot = false, scale = 1 } = about;
   const h = 74 + lines.length * 27;
-  return `<g filter="url(#drop)"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${hot ? "#ff9a36" : "#faf6ea"}"/></g>${badge(x + 42, y + 42, n, hot)}${text(x + 80, y + 52, title, 30, { serif: true, fill: "#2b2118" })}${lines.map((l, i) => text(x + 80, y + 84 + i * 27, l, 21.5, { fill: hot ? "#3b2410" : "#4d4538" })).join("")}`;
+  const built = n === undefined;
+  const [board, ink, words] = built
+    ? ["#1b4a42", "#faf6ea", "#c5d9cc"]
+    : hot
+      ? ["#ff9a36", "#2b2118", "#3b2410"]
+      : ["#faf6ea", "#2b2118", "#4d4538"];
+  const edge = built ? ' stroke="#8fc3ae" stroke-width="2"' : "";
+  const badge = built
+    ? `<circle cx="42" cy="42" r="25" fill="#8fc3ae"/><path d="M31 43l8 9 15-19" fill="none" stroke="#0f2f2a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<circle cx="42" cy="42" r="25" fill="${hot ? "#2b2118" : "#ff9a36"}"/>${text(42, 52, String(n), 28, { serif: true, fill: hot ? "#ffb04d" : "#2b2118", anchor: "middle" })}`;
+  return `<g transform="translate(${x} ${y}) scale(${scale})"><rect width="${w}" height="${h}" rx="14" fill="${board}"${edge} filter="url(#drop)"/>${badge}${text(80, 52, title, 30, { serif: true, fill: ink })}${lines.map((l, i) => text(80, 84 + i * 27, l, 21.5, { fill: words })).join("")}</g>`;
+}
+/** A plectrum that stands on the road. */
+function here({ x, y }: Place): string {
+  return `<g transform="translate(${r1(x)} ${r1(y)})"><ellipse cx="0" cy="2" rx="24" ry="8" fill="#050d0c" opacity=".6"/><circle cx="0" cy="-40" r="74" fill="url(#lamp)"/><path d="M0 0C-12 -16 -32 -38 -32 -56C-32 -76 -14 -82 0 -82S32 -76 32 -56C32 -38 12 -16 0 0Z" fill="url(#metal)" stroke="#fff3cf" stroke-width="3"/><circle cx="0" cy="-53" r="10" fill="#2b2118"/></g>`;
 }
 const small = (x: number, y: number, title: string, about: string, right = false): string => {
   const style: Style = { shadow: true, ...(right ? { anchor: "end" } : {}) };
@@ -244,20 +261,20 @@ const heading = (x: number, y: number, words: string, style: Style = {}): string
 type Box = [x: number, y: number, width: number, height: number];
 const KEEP: Box[] = [
   [596, 1300, 540, 186],
-  [64, 1158, 520, 160],
-  [650, 984, 490, 108],
-  [50, 985, 400, 120],
-  [230, 838, 360, 80],
-  [640, 755, 420, 66],
+  [64, 1186, 480, 104],
+  [670, 1120, 300, 90],
+  [660, 1220, 150, 126],
+  [640, 940, 496, 176],
+  [50, 985, 400, 130],
+  [180, 836, 380, 104],
+  [735, 830, 150, 96],
+  [640, 730, 500, 90],
+  [360, 740, 140, 84],
   [170, 662, 400, 66],
   [670, 580, 330, 66],
+  [700, 664, 436, 50],
   [50, 1552, 370, 110],
   [800, 1470, 370, 260],
-  [700, 664, 120, 60],
-  [735, 840, 150, 86],
-  [360, 740, 150, 90],
-  [930, 838, 210, 30],
-  [530, 920, 110, 160],
 ];
 const SHADES = ["#24524b", "#1a433d", "#123530", "#0c2a26", "#08201d"];
 function forest(): string {
@@ -365,9 +382,10 @@ ${forest()}
 <!-- the side road that ends -->
 <g><path d="M470 1062Q420 1100 372 1098T262 1078" fill="none" stroke="#071816" stroke-width="42" stroke-linecap="round" opacity=".7"/><path d="M470 1062Q420 1100 372 1098T262 1078" fill="none" stroke="#3b2a20" stroke-width="32" stroke-linecap="round"/><path d="M470 1062Q420 1100 372 1098T262 1078" fill="none" stroke="#8b7152" stroke-width="2.5" stroke-dasharray="12 12"/></g>
 ${neck()}${strings()}${pianoCrossing(stopAt(420, 1440))}
-${capo(stopAt(665, 1262))}${triplet(764, 916)}${slur(382, 790)}${flies()}
+${capo(stopAt(552, 1088), 0.86)}${triplet(764, 916)}${slur(382, 790)}${flies()}
 <g transform="translate(330 1060) rotate(4)"><rect x="-6" y="-14" width="8" height="58" fill="#5b3522"/><rect x="66" y="-14" width="8" height="58" fill="#5b3522"/><rect x="-22" y="-8" width="112" height="19" rx="3" fill="#faf6ea"/><path d="M-14 11l14-19h17l-14 19zM20 11l14-19h17l-14 19zM54 11l14-19h17l-14 19z" fill="#d9632b"/></g>
-${keySign(604, 1066)}
+${keySign(742, 1338, 0.92)}
+${here(stopAt(708, 1210))}
 ${card(730, 676)}
 ${spark(560, 612, 1.5)}${spark(606, 636, 1)}${spark(620, 604, 0.7)}${spark(543, 640, 0.75)}
 ${cabin}
@@ -387,17 +405,20 @@ ${text(1060, 228, "Android app", 21, { anchor: "middle", weight: 600 })}${text(1
 
 ${small(676, 612, "Testing and polish", "A round through the whole app")}
 ${small(560, 694, "Intel and AMD graphics cards", "Drafted, not tried on a real card yet", true)}
-${small(640, 786, "Hammer-ons, slides and bends", "By hand first, then found by the app")}
-${small(570, 884, "Triplets", "Rhythm beyond sixteenths", true)}
-${heading(1136, 860, "AFTER THAT", { anchor: "end" })}
+${heading(1136, 700, "AFTER THAT", { anchor: "end" })}
 
-${lead("614 1046", "640 1046")}${sign(646, 984, 490, { n: 3, title: "Choose the key by name", lines: ["And correct one that came out wrong"] })}
+${lead("580 790", "644 780")}${sign(652, 738, 604, { n: 3, title: "Hammer-ons, slides and bends", lines: ["By hand first, then found by the app"], scale: 0.8 })}
+${lead("556 898", "622 898")}${sign(190, 846, 412, { n: 2, title: "Triplets", lines: ["Rhythm beyond sixteenths"], scale: 0.87 })}
+${lead("604 1062", "640 1052")}${sign(646, 984, 490, { n: 1, title: "Better capos", lines: ["Fewer that nobody needs,", "and fewer that go missing"], hot: true })}
+${heading(1136, 962, "NEXT", { anchor: "end" })}
 ${heading(64, 1010, "TRIED, AND STOPPED", { fill: "#e08a5a" })}${text(64, 1038, "More exact single notes", 20.5, { fill: "#d5e3d6" })}${text(64, 1063, "with a full band", 20.5, { fill: "#d5e3d6" })}
-${lead("514 1262", "604 1262")}${sign(64, 1160, 440, { n: 2, title: "Better capos", lines: ["Fewer that nobody needs,", "and fewer that go missing"] })}
-${lead("508 1432", "596 1432")}${sign(604, 1352, 532, { n: 1, title: "A guitar version", lines: ["Riffs and melodies for songs", "with hardly any guitar in them"], hot: true })}
-${heading(1136, 1330, "NEXT", { anchor: "end" })}
 
-<g>${heading(64, 1580, "YOU ARE HERE")}${text(64, 1618, "Chords, tabs and play-along,", 24, { weight: 600 })}${text(64, 1649, "on your own computer", 24, { weight: 600 })}</g>
+${heading(790, 1166, "YOU ARE HERE")}${text(790, 1192, "Version 0.1.3", 21, { weight: 600, shadow: true })}
+${lead("534 1238", "628 1238")}${sign(64, 1190, 508, { title: "Choose the key by name", lines: ["And correct one that came out wrong"], scale: 0.9 })}
+${lead("508 1432", "596 1432")}${sign(604, 1352, 532, { title: "A guitar version", lines: ["For songs with hardly any guitar.", "A first version, new and rough"] })}
+${heading(1136, 1330, "NEW IN 0.1.3", { anchor: "end", fill: "#a9d8c5" })}
+
+${heading(64, 1580, "WHERE THE ROAD BEGAN")}${text(64, 1618, "Chords, tabs and play-along,", 24, { weight: 600 })}${text(64, 1649, "on your own computer", 24, { weight: 600 })}
 ${heading(64, 1774, "NOT ON THIS ROAD", { fill: "#8fb3a5" })}
 ${NOT_PLANNED}
 </svg>`;
