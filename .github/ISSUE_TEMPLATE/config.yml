@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A question, or an idea
+    url: https://github.com/jondmarien/Plucksight/discussions
+    about: Ask how something works, or tell us what you miss.
+  - name: Answers to common problems
+    url: https://github.com/jondmarien/Plucksight#-faq--troubleshooting
+    about: Forgotten password, graphics cards, reverse proxies and more.
+  - name: A security problem
+    url: https://github.com/jondmarien/Plucksight/security/advisories/new
+    about: Report it in private, so that it can be fixed before others know.
+  - name: Your rights are concerned
+    url: https://github.com/jondmarien/Plucksight#-free-private-and-fair
+    about: Write to the address there about anything in this repository.
