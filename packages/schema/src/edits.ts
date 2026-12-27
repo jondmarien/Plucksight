@@ -4,6 +4,7 @@ import {
   CapoSchema,
   ChordShapeSchema,
   ChordSymbolSchema,
+  SongKeySchema,
   MAX_FRET,
   TuningSchema,
   TabBarSchema,
@@ -18,6 +19,8 @@ export const EditSchema = z.discriminatedUnion("type", [
     title: z.string().trim().min(1).max(200),
     artist: z.string().trim().max(200).nullable(),
   }),
+  /** Corrects the name of the key. Chords and notes stay: moving those is a `rearrange` job. */
+  z.strictObject({ type: z.literal("setKey"), key: SongKeySchema.nullable() }),
   z.strictObject({
     type: z.literal("setChord"),
     chordId: id,

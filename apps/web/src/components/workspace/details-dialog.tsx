@@ -1,5 +1,6 @@
 import type { Edit } from "@fretsight/schema";
 import { formText } from "../../lib/forms.ts";
+import { keyAt, keyFrom, keyName, keysOf } from "../../lib/keys.ts";
 import { AstraReport } from "./astra-report.tsx";
 import { Dialog } from "../ui/dialog.tsx";
 import { Field } from "../ui/field.tsx";
@@ -8,6 +9,8 @@ import { useWorkspace } from "./context.ts";
 /** What there is to know about the song, and the names that can be changed. */
 export function DetailsDialog({ onClose }: { onClose: () => void }) {
   const { song, queue, detail } = useWorkspace();
+  // In the spelling of the list, whatever the song itself has.
+  const known = keyAt(song, song.transpose);
 
   const save = (form: FormData): void => {
     const edits: Edit[] = [];
@@ -15,6 +18,9 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
     const artist = formText(form, "artist") || null;
     if (title && (title !== song.title || artist !== song.artist))
       edits.push({ type: "setMeta", title, artist });
+    const key = keyFrom(formText(form, "key"));
+    if (key && (!known || keyName(key) !== keyName(known)))
+      edits.push({ type: "setKey", key: { ...key, confidence: 1 } });
     for (const section of song.sections) {
       const name = formText(form, section.id);
       if (name && name !== section.name)
@@ -48,6 +54,32 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
           maxLength={200}
           data-testid="details-artist"
         />
+        <div className="field">
+          <label htmlFor="details-key">Key</label>
+          <select
+            id="details-key"
+            name="key"
+            className="input"
+            defaultValue={known ? keyName(known) : ""}
+            aria-describedby="details-key-note"
+            data-testid="details-key"
+          >
+            {known ? null : <option value="">Not known</option>}
+            {(["major", "minor"] as const).map((mode) => (
+              <optgroup key={mode} label={mode === "major" ? "Major" : "Minor"}>
+                {keysOf(mode).map((key) => (
+                  <option key={key.tonic} value={keyName(key)}>
+                    {keyName(key)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <p id="details-key-note" className="text-sm text-soft">
+            Correct it here if we got it wrong. This changes the name only. To play the song in
+            another key, open the tuning.
+          </p>
+        </div>
         {song.sections.length > 0 ? (
           <fieldset className="grid gap-2">
             <legend className="mb-1.5 font-semibold">Sections</legend>
@@ -70,7 +102,7 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
           </fieldset>
         ) : null}
         <button type="submit" className="btn btn-main" data-testid="details-save">
-          Save names
+          Save
         </button>
       </form>
     </Dialog>

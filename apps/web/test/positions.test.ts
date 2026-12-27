@@ -67,6 +67,7 @@ describe("undo", () => {
   const bars = song.arrangements.find((a) => a.id === arrangement)!.bars;
   const edits: Record<string, Edit> = {
     names: { type: "setMeta", title: "Another", artist: "Somebody" },
+    key: { type: "setKey", key: { tonic: "E", mode: "minor", confidence: 1 } },
     sync: { type: "setSyncOffset", ms: 120 },
     section: { type: "renameSection", sectionId: song.sections[0]!.id, name: "Opening" },
     "a moved note": {

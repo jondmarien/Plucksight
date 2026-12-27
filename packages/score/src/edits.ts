@@ -199,6 +199,8 @@ function applyEdit(song: SongAnalysis, edit: Edit): SongAnalysis {
   switch (edit.type) {
     case "setMeta":
       return { ...song, title: edit.title, artist: edit.artist };
+    case "setKey":
+      return { ...song, key: edit.key };
     case "setChord":
       return setChord(song, edit);
     case "setNote":
