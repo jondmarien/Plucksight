@@ -11,11 +11,11 @@ export function DemoPrivacy() {
     <section ref={section} id="privacy" className="demo-privacy" data-testid="demo-privacy">
       <h2>Privacy</h2>
       <p>
-        There are no accounts, uploads or cookies here. What you do with the song and what the tuner
-        hears stay in your browser.
+        There are no accounts, uploads or cookies here. What you change in the song and what the
+        tuner hears stay in your browser.
       </p>
       <p>
-        We count visits and measure how fast the pages load, with{" "}
+        We count visits and measure how fast the pages are, with{" "}
         <a className="link" href="https://vercel.com/docs/analytics/privacy-policy">
           Web Analytics
         </a>{" "}
@@ -24,8 +24,9 @@ export function DemoPrivacy() {
           Speed Insights
         </a>{" "}
         from Vercel. We see which page was opened and when, which site led to it, the country,
-        region and city, and the browser, system, device and speed of the connection. We do not see
-        your IP address, or who you are.
+        region and city, and the browser, system, device and speed of the connection. For a press
+        that the page was slow to answer, we also see which button it was. We do not see your IP
+        address, or who you are.
       </p>
       <p>
         Vercel hosts this site, so your IP address does reach it, as it reaches the host of any

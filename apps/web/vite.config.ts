@@ -21,7 +21,7 @@ const demoPreview = (): Plugin => ({
       source: await readFile(join(import.meta.dirname, "../../docs/assets/demo/plucksight.png")),
     });
   },
-  transformIndexHtml() {
+  transformIndexHtml(html) {
     const url = "https://www.plucksight.app/";
     const description =
       "Play along with Porch Light, follow the guitar tab and slow down a chord change. Plucksight is free to self-host, source on GitHub.";
@@ -37,11 +37,16 @@ const demoPreview = (): Plugin => ({
       "og:image:alt": "A cabin at dusk above the four guitar chords of Porch Light.",
       "twitter:card": "summary_large_image",
     };
-    return Object.entries(tags).map(([key, content]) => ({
+    const meta = Object.entries(tags).map(([key, content]) => ({
       tag: "meta",
       attrs: { [key.startsWith("og:") ? "property" : "name"]: key, content },
       injectTo: "head" as const,
     }));
+    // This tag wins over the header. The demo counts visits, and nothing after ? may go along with
+    // that. The app keeps its own, because YouTube wants to know where its player is.
+    const page = html.replace("strict-origin-when-cross-origin", "strict-origin");
+    if (page === html) this.error("index.html has no referrer policy to change");
+    return { html: page, tags: meta };
   },
 });
 

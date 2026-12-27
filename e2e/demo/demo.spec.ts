@@ -151,6 +151,7 @@ async function realSite(browser: Browser, baseURL: string, hello: object = {}) {
       Object.defineProperty(navigator, name, { value });
   }, hello);
   const scripts: string[] = [];
+  const referrers = new Set<string | undefined>();
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== "https://www.plucksight.app") return route.abort();
@@ -159,17 +160,20 @@ async function realSite(browser: Browser, baseURL: string, hello: object = {}) {
         response: await route.fetch({ url: baseURL + url.pathname + url.search }),
       });
     scripts.push(url.pathname);
+    referrers.add((await route.request().allHeaders())["referer"]);
     return route.fulfill({ contentType: "text/javascript", body: "" });
   });
-  return { page: await context.newPage(), scripts };
+  return { page: await context.newPage(), scripts, referrers };
 }
 
 test("the real site counts visits, and says what is counted", async ({ browser, baseURL }) => {
-  const { page, scripts } = await realSite(browser, baseURL ?? "");
+  const { page, scripts, referrers } = await realSite(browser, baseURL ?? "");
   await page.goto("https://www.plucksight.app/?who=me");
   await expect
     .poll(() => scripts.toSorted())
     .toEqual(["/_vercel/insights/script.js", "/_vercel/speed-insights/script.js"]);
+  // The address of the page goes along in a header, and must not have more than the site in it.
+  expect([...referrers]).toEqual(["https://www.plucksight.app/"]);
   // Vercel's scripts give every event to these before they send it.
   const sent = await page.evaluate(() => {
     const { vaq = [], siq = [] } = window as { vaq?: unknown[][]; siq?: unknown[][] };
