@@ -81,6 +81,8 @@ export function useAttachAudio(id: string) {
     mutationFn: async ({
       file,
       lookUp,
+      artist,
+      stop,
       ...options
     }: UploadOptions & {
       file: Blob;
@@ -88,12 +90,22 @@ export function useAttachAudio(id: string) {
       redo?: boolean;
       rename?: boolean;
       lookUp?: boolean;
+      /** Who plays it, when the song does not say. Kept even if nothing is found. */
+      artist?: string | null;
+      stop?: AbortSignal;
     }) => {
       let read = await readFileDetails(file);
-      if (lookUp && !read.picture) {
-        const saved = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
-        read = await withLookUp(read, saved, options.rename ?? false);
+      if (artist || (lookUp && !read.picture)) {
+        let saved = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
+        if (artist && !saved.artist) {
+          const edit = { type: "setMeta", title: saved.title, artist } as const;
+          saved = await api.patchSong(id, saved.revision, [edit]);
+          remember(client, saved);
+        }
+        if (lookUp && !read.picture) read = await withLookUp(read, saved, options.rename ?? false);
       }
+      stop?.throwIfAborted();
+      options.onProgress?.(0);
       const song = await api.attachAudio(id, file, { ...options, details: read.details });
       return (await saveCover(id, read, song.job?.id)) ?? song;
     },
@@ -114,16 +126,19 @@ interface RedoOptions {
   name?: SongName | null;
   /** Asks MusicBrainz for what is missing. */
   lookUp?: boolean;
+  /** The tab stays when this happens during the lookup. */
+  stop?: AbortSignal;
 }
 
 export function useRedoSong(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, lookUp }: RedoOptions) => {
+    mutationFn: async ({ name, lookUp, stop }: RedoOptions) => {
       const { revision } = client.getQueryData<SongDetail>(songKey(id)) ?? (await api.song(id));
       if (name) remember(client, await api.patchSong(id, revision, [{ type: "setMeta", ...name }]));
       // Before the work starts, so that a busy MusicBrainz can be tried again or left out.
       if (lookUp) await api.lookUp(id);
+      stop?.throwIfAborted();
       return api.redo(id);
     },
     onSuccess: (song) => remember(client, song),

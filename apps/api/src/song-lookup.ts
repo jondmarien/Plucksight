@@ -6,18 +6,23 @@ import {
   type SongName,
 } from "@fretsight/schema";
 import { z } from "zod";
+import apiPackage from "../package.json" with { type: "json" };
 import { HttpError } from "./errors.ts";
 import { describeError, type Logger } from "./log.ts";
 import { cleanText, type FetchLike, readBytes } from "./youtube.ts";
 
 const SEARCH = "https://musicbrainz.org/ws/2/recording";
 const COVERS = "https://coverartarchive.org/release-group";
-const USER_AGENT = "self-hosted-guitar-tab-app/1.0";
-/** For everything together. Somebody is waiting for it. */
-const TIMEOUT_MS = 25_000;
-/** MusicBrainz allows one request a second, and often says that it is busy. */
+/** MusicBrainz wants to know which app asks, and where to find the people behind it. */
+const TO_MUSICBRAINZ = `Plucksight/${apiPackage.version} ( https://github.com/jondmarien/Plucksight )`;
+const TO_OTHERS = "self-hosted-guitar-tab-app/1.0";
+/** For everything together. Bun closes a connection that is silent for a minute, and others do too. */
+const TIMEOUT_MS = 50_000;
+/** MusicBrainz allows one request a second. On 2026-12-27 it turned away three out of four as too many. */
 const PAUSE_MS = 1100;
-const TRIES = 6;
+const TRIES = 25;
+/** One request without an answer must not use up the time for the next ones. */
+const TRY_MS = 8000;
 const MAX_ANSWER = 2 * 1024 * 1024;
 const MAX_COVER = 256 * 1024;
 const MAX_HOPS = 4;
@@ -72,7 +77,19 @@ function rank(release: Release): number {
   return plain + (kind === "Album" ? 0 : 1) + (release.status === "Official" ? 0 : 4);
 }
 
-/** Only the same song by the same artist. A wrong name or cover is worse than none. */
+const byAlbum = (a: Release, b: Release): number =>
+  rank(a) - rank(b) || (yearOf(a) ?? 9999) - (yearOf(b) ?? 9999);
+
+/** Without any album a recording comes last. */
+function byBestAlbum(a: Recording, b: Recording): number {
+  const [best, other] = [a, b].map(({ releases }) => releases?.toSorted(byAlbum)[0]);
+  return best && other ? byAlbum(best, other) : Number(!best) - Number(!other);
+}
+
+const isLive = (release: Release): boolean =>
+  release["release-group"]["secondary-types"]?.includes("Live") ?? false;
+
+/** Only the same song by the same artist, and from a concert only when it is as long. A wrong name or cover is worse than none. */
 export function pickRecordings(
   recordings: readonly Recording[],
   credit: { title: string; artist: string },
@@ -84,12 +101,16 @@ export function pickRecordings(
     .filter(
       (found) =>
         plainName(found.title) === plainName(credit.title) &&
-        plainArtist(creditOf(found)) === plainArtist(credit.artist),
+        plainArtist(creditOf(found)) === plainArtist(credit.artist) &&
+        (off(found) <= SAME_TAKE_MS || !found.releases?.length || !found.releases.every(isLive)),
     )
     .toSorted(
       (a, b) =>
         Number(sameLetters(creditOf(b), credit.artist)) -
-          Number(sameLetters(creditOf(a), credit.artist)) || off(a) - off(b),
+          Number(sameLetters(creditOf(a), credit.artist)) ||
+        off(a) - off(b) ||
+        // As good as each other, for one because nobody knows how long ours is.
+        byBestAlbum(a, b),
     );
 }
 
@@ -105,7 +126,7 @@ export function pickReleases(recordings: readonly Recording[]): Release[] {
         i === 0 || !length || (found.length && Math.abs(found.length - length) <= SAME_TAKE_MS),
     )
     .flatMap((found) => found.releases ?? [])
-    .toSorted((a, b) => rank(a) - rank(b) || (yearOf(a) ?? 9999) - (yearOf(b) ?? 9999));
+    .toSorted(byAlbum);
   return [
     ...new Map(releases.toReversed().map((r) => [r["release-group"].id, r])).values(),
   ].toReversed();
@@ -203,8 +224,11 @@ export class SongLookup {
   #get(url: string, signal: AbortSignal): Promise<Response> {
     return this.fetcher(url, {
       redirect: "manual",
-      signal,
-      headers: { accept: "application/json, image/jpeg", "user-agent": USER_AGENT },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(TRY_MS)]),
+      headers: {
+        accept: "application/json, image/jpeg",
+        "user-agent": url.startsWith(SEARCH) ? TO_MUSICBRAINZ : TO_OTHERS,
+      },
     });
   }
 

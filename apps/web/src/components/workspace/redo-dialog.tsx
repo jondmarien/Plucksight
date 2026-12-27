@@ -5,8 +5,9 @@ import { useRedoSong } from "../../lib/api/mutations.ts";
 import { astraQuery, configQuery } from "../../lib/api/queries.ts";
 import { failureMessage } from "../../lib/messages.ts";
 import { madeWithText, VERSION } from "../../lib/version.ts";
-import { AttachAudio } from "../library/attach-audio.tsx";
+import { AttachAudio, LOOKING_UP } from "../library/attach-audio.tsx";
 import { Dialog } from "../ui/dialog.tsx";
+import { Field } from "../ui/field.tsx";
 import { Problem } from "../ui/screens.tsx";
 import { useWorkspace } from "./context.ts";
 
@@ -19,16 +20,27 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
   const [unsaved, setUnsaved] = useState(false);
   const [takesName, setTakesName] = useState(true);
   const [looksUp, setLooksUp] = useState(true);
+  const [player, setPlayer] = useState("");
+  /** Looking up can take a minute. Whoever closes the dialog meanwhile keeps the tab. */
+  const [stop] = useState(() => new AbortController());
+  const keep = (): void => {
+    stop.abort();
+    onClose();
+  };
   const canFetch = detail.youtube !== null && config?.ytdlpEnabled === true;
   const hasAudio = detail.tracks.some(({ kind }) => kind === "original") || canFetch;
 
   const known = hasAudio ? knownName(detail) : null;
-  const name = takesName ? known : null;
-  // Without an artist there is too little to go by, and a public server has no covers.
+  const called = (takesName && known) || { title: detail.title, artist: detail.artist };
+  // A public server has no covers.
   const lacksDetails =
-    config?.publicServer === false && (detail.cover === null || (name ?? detail).artist === null);
+    config?.publicServer === false && (detail.cover === null || called.artist === null);
+  // Without an artist there is too little to go by.
+  const asksArtist = lacksDetails && possibleCredits(called).length === 0;
+  const artist = (asksArtist && player.trim()) || null;
+  const name = artist ? { ...called, artist } : takesName ? known : null;
   // A file that is still to come may say who plays.
-  const canLookUp = lacksDetails && (!hasAudio || possibleCredits(name ?? detail).length > 0);
+  const canLookUp = lacksDetails && (!hasAudio || !asksArtist || artist !== null);
   const lookUp = canLookUp && looksUp;
   const problem = unsaved
     ? "Your last edits are still being saved. Try again in a moment."
@@ -37,7 +49,7 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
       : null;
 
   return (
-    <Dialog title="Work this song out again?" onClose={onClose} testId="redo-dialog">
+    <Dialog title="Work this song out again?" onClose={keep} testId="redo-dialog">
       <div className="grid gap-4">
         <p>
           Plucksight listens to the recording from the start and writes a new tab. That takes a few
@@ -86,6 +98,16 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
             testId="redo-name"
           />
         )}
+        {asksArtist ? (
+          <Field
+            label="Who plays it?"
+            hint={`${hasAudio ? "" : "If the file does not say. "}With the artist, the cover and album can be looked up.`}
+            value={player}
+            maxLength={200}
+            onChange={(event) => setPlayer(event.target.value)}
+            data-testid="redo-artist"
+          />
+        ) : null}
         {canLookUp ? (
           <Choice
             label={detail.cover ? "Look up the artist and album" : "Look up the cover and album"}
@@ -94,10 +116,6 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
             onChange={setLooksUp}
             testId="redo-look-up"
           />
-        ) : lacksDetails ? (
-          <p className="text-sm text-soft" data-testid="redo-no-look-up">
-            To have the cover looked up, first fill in the artist in “About this song”.
-          </p>
         ) : null}
         {astra?.source === "own" ? (
           <p data-testid="redo-cost">
@@ -115,8 +133,9 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {problem ? <Problem>{problem}</Problem> : null}
+        {redo.isPending && lookUp ? <p role="status">{LOOKING_UP}</p> : null}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={keep}>
             Keep this tab
           </button>
           {hasAudio ? (
@@ -126,14 +145,21 @@ export function RedoDialog({ onClose }: { onClose: () => void }) {
               disabled={redo.isPending}
               onClick={() => {
                 setUnsaved(queue.hasUnsaved);
-                if (!queue.hasUnsaved) redo.mutate({ name, lookUp });
+                if (!queue.hasUnsaved) redo.mutate({ name, lookUp, stop: stop.signal });
               }}
               data-testid="confirm-redo"
             >
               {redo.isPending && lookUp ? "Looking it up…" : "Work it out again"}
             </button>
           ) : (
-            <AttachAudio songId={detail.id} redo rename={takesName} lookUp={lookUp}>
+            <AttachAudio
+              songId={detail.id}
+              redo
+              rename={takesName}
+              lookUp={lookUp}
+              artist={artist}
+              stop={stop.signal}
+            >
               Add the file
             </AttachAudio>
           )}

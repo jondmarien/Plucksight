@@ -131,6 +131,28 @@ describe("looking up a song", () => {
     expect(await find(also, swings)).toMatchObject({ album: "Late Summer", year: 2004 });
   });
 
+  test("without a length, the take on the album it was made for wins", async () => {
+    const live = recording({
+      length: 260_000,
+      releases: [release(COLLECTION, "Porches Live", "2020", ["Live"])],
+    });
+    const recordings = [recording({ releases: null }), live, recording()];
+    const covers = { [COLLECTION]: jpeg, [ALBUM]: jpeg };
+    const unknown = { ...swings, durationMs: null };
+    expect(await find(world({ recordings, covers }), unknown)).toMatchObject({
+      album: "Late Summer",
+      year: 2004,
+    });
+    expect(await find(world({ recordings: [live], covers }), unknown)).toBeNull();
+    expect(await find(world({ recordings: [live], covers }), swings)).toBeNull();
+    // With one, the take that is as long does.
+    expect(
+      await find(world({ recordings, covers }), { ...swings, durationMs: 259_000 }),
+    ).toMatchObject({
+      album: "Porches Live",
+    });
+  });
+
   test("a busy answer is tried again, and is an error when it stays", async () => {
     expect(await find(world({ busy: 3 }), swings)).toMatchObject({ title: "Lantern Road" });
     const there = world();
@@ -143,6 +165,33 @@ describe("looking up a song", () => {
     expect(await find({ fetcher: shaky }, swings)).toMatchObject({ title: "Lantern Road" });
     const failure = await find(world({ busy: 99 }), swings).catch((error: unknown) => error);
     expect(failure).toMatchObject({ status: 502, code: "lookup_unavailable" });
+  });
+
+  test("it waits out three busy answers in four, and one that never comes", async () => {
+    expect(await find(world({ busy: 20 }), swings)).toMatchObject({ title: "Lantern Road" });
+    const there = world();
+    const limits: (AbortSignal | null | undefined)[] = [];
+    await find(
+      { fetcher: (url, init) => (limits.push(init.signal), there.fetcher(url, init)) },
+      swings,
+    );
+    // Each request has its own limit, so that a silent one does not use up the time of the next.
+    expect(new Set(limits).size).toBe(limits.length);
+  });
+
+  test("only MusicBrainz is told which app is asking", async () => {
+    const there = world();
+    const told = new Map<string, string | null>();
+    const fetcher: FetchLike = (url, init) => {
+      told.set(new URL(url).hostname, new Headers(init.headers).get("user-agent"));
+      return there.fetcher(url, init);
+    };
+    await find({ fetcher }, swings);
+    expect([...told.keys()]).toHaveLength(3);
+    for (const [host, name] of told)
+      if (host === "musicbrainz.org")
+        expect(name).toMatch(/^Plucksight\/\d+\.\d+\.\d+ \( https:\/\/github\.com\/\S+ \)$/);
+      else expect(name).toBe("self-hosted-guitar-tab-app/1.0");
   });
 
   test("a cover never comes from another house, and has to be a small JPEG", async () => {

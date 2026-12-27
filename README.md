@@ -372,7 +372,7 @@ A file without details is just as welcome. The song is then called like the file
 **Songs from before 0.1.4 have no cover.** "Work it out again" offers to put that right, and tells you first:
 
 - **The name:** if the file or the video says what the song is called, the song can take that name.
-- **The cover and the album:** they can be looked up at [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). These get the title and the artist, and only when the box is ticked. The song needs an artist for that, or a name such as `Artist - Song`. A cover that is there is never replaced.
+- **The cover and the album:** they can be looked up at [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org). These get the title and the artist, and only when the box is ticked. If the song has no artist, the dialog asks who plays it. MusicBrainz is told that Plucksight is asking, with its version and a link to this repository. It is often busy, so this can take up to a minute. A cover that is there is never replaced.
 
 Covers belong to somebody, so a server that is open to the public does not look them up.
 

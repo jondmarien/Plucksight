@@ -1,5 +1,5 @@
 import webPackage from "../../apps/web/package.json" with { type: "json" };
-import { expect, saved, scoreReady, test, toneWav, upload } from "../helpers.ts";
+import { expect, makeAdmin, saved, scoreReady, signUp, test, toneWav, upload } from "../helpers.ts";
 
 const { version } = webPackage;
 
@@ -44,7 +44,12 @@ test("on a phone it is in what there is to know about the song", async ({ songPa
   await expect(page.getByTestId("open-redo")).toBeHidden();
   await page.getByTestId("open-about").click();
   await page.getByTestId("details-redo").click();
-  await expect(page.getByTestId("redo-no-look-up")).toContainText("fill in the artist");
+  // It only asks who plays it. With that there is enough to look the song up.
+  await expect(page.getByTestId("redo-look-up")).toHaveCount(0);
+  await page.getByTestId("redo-artist").fill("June");
+  await expect(page.getByTestId("redo-look-up")).toBeChecked();
+  await page.getByTestId("redo-artist").fill(" ");
+  await expect(page.getByTestId("redo-look-up")).toHaveCount(0);
   await page.getByRole("button", { name: "Keep this tab" }).click();
   await expect(page.getByTestId("redo-dialog")).toHaveCount(0);
   await expect(page.getByTestId("score-sheet")).toBeVisible();
@@ -80,4 +85,103 @@ test("a song that is there already is noticed before it is sent", async ({ playe
   await page.waitForURL((url) => url.pathname.startsWith("/songs/") && url.href !== first);
   // Only a few songs can be in progress at a time, and the next test needs one of those places.
   await scoreReady(page);
+});
+
+test("somebody says who plays it, and the song is looked up with that", async ({
+  songPage: page,
+}) => {
+  const api = page.url().replace("/songs/", "/api/songs/");
+  const asked: unknown[] = [];
+  let redone = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/redo")) redone++;
+  });
+  let answer: () => void = () => undefined;
+  let held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/api\/songs\/[^/]+\/look-up$/, async (route) => {
+    const song = (await (await page.request.get(api)).json()) as { artist: string | null };
+    asked.push(song.artist);
+    await held;
+    await route.fulfill({ json: song });
+  });
+  await page.getByTestId("open-redo").click();
+  await page.getByTestId("redo-artist").fill("The Porch Swings");
+  await page.getByTestId("confirm-redo").click();
+  await expect(page.getByTestId("redo-dialog").getByRole("status")).toContainText("often busy");
+  // Changed their mind while it was looked up: the tab stays.
+  await page.getByRole("button", { name: "Keep this tab" }).click();
+  const answered = page.waitForResponse(/\/look-up$/);
+  answer();
+  await answered;
+  await page.getByTestId("open-redo").click();
+  await expect(page.getByTestId("redo-artist")).toHaveCount(0);
+  expect(redone).toBe(0);
+
+  held = new Promise<void>((resolve) => (answer = resolve));
+  await page.getByTestId("confirm-redo").click();
+  await expect(page.getByTestId("redo-dialog").getByRole("status")).toContainText("often busy");
+  answer();
+  await expect(page.getByTestId("song-status")).toContainText("the old one is kept");
+  await scoreReady(page);
+  await page.getByTestId("open-about").click();
+  await expect(page.getByTestId("details-artist")).toHaveValue("The Porch Swings");
+  expect(asked).toEqual(["The Porch Swings", "The Porch Swings"]);
+  expect(redone).toBe(1);
+});
+
+test("without its recording, a song takes what is found for the new file", async ({ page }) => {
+  await signUp(page);
+  await expect(page.getByTestId("library-empty")).toBeVisible();
+  await makeAdmin(page);
+  await upload(page, "Track 07.wav");
+  await scoreReady(page);
+  const song = page.url();
+  await page.goto("/settings");
+  const stored = page.getByTestId("stored-song").filter({ hasText: "Track 07" });
+  await page.getByTestId("storage-user").filter({ has: stored }).locator("summary").click();
+  await stored.getByTestId("remove-audio").click();
+  await page.getByTestId("confirm-remove-audio").click();
+  await expect(stored).toHaveCount(0);
+
+  await page.goto(song);
+  await scoreReady(page);
+  const cover = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 250;
+    canvas.getContext("2d")!.fillRect(0, 0, 250, 250);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+  });
+  const asked: unknown[] = [];
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/api\/songs\/look-up$/, async (route) => {
+    asked.push(route.request().postDataJSON());
+    await held;
+    const found = {
+      title: "Lantern Road",
+      artist: "The Porch Swings",
+      album: "Late Summer",
+      year: 2004,
+      cover,
+    };
+    await route.fulfill({ json: { found } });
+  });
+  await page.getByTestId("open-redo").click();
+  const dialog = page.getByTestId("redo-dialog");
+  await expect(dialog).toContainText("The recording is no longer stored here");
+  await page.getByTestId("redo-artist").fill("the porch swings");
+  await dialog.getByTestId("attach-audio").click();
+  await page
+    .getByTestId("attach-audio-input")
+    .setInputFiles({ name: "again.wav", mimeType: "audio/wav", buffer: toneWav() });
+  await expect(dialog.getByRole("status")).toContainText("often busy");
+  answer();
+  await expect(page.getByTestId("song-title")).toHaveText("Lantern Road", { timeout: 45_000 });
+  await scoreReady(page);
+  expect(asked).toMatchObject([{ title: "Track 07", artist: "the porch swings" }]);
+  await page.getByTestId("open-about").click();
+  await expect(page.getByTestId("details-artist")).toHaveValue("The Porch Swings");
+  await expect(page.getByTestId("file-details")).toContainText("Late Summer, 2004");
+  await page.goto("/");
+  await expect(page.getByTestId("song-row").getByTestId("song-cover")).toBeVisible();
 });
