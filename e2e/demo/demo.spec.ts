@@ -131,6 +131,18 @@ test("the first audible track of each exercise starts on the opening chord", asy
   }
 });
 
+test("the footer leads to the app, and is not on the song", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByTestId("site-footer");
+  await expect(footer.getByRole("link", { name: "Get Plucksight" })).toHaveAttribute(
+    "href",
+    "https://github.com/jondmarien/Plucksight",
+  );
+  await expect(footer.getByRole("link", { name: "Portfolio" })).toBeVisible();
+  await openSong(page);
+  await expect(footer).toHaveCount(0);
+});
+
 test("the tour is optional and can be closed without changing the mix", async ({ page }) => {
   await openSong(page);
   await expect(page.getByTestId("demo-guide")).toHaveCount(0);
